@@ -1,0 +1,11 @@
+{
+  "id": "custom_5wpq8zla7g",
+  "name": "rea-validation-skill",
+  "displayName": "rea-validation-skill (Uploaded)",
+  "filename": "rea-validation.md",
+  "description": "Validation skill with network idle and scroll",
+  "content": "---\nname: rea-validation-skill\ndescription: Validation skill with network idle and scroll\n---\n- Always snapshot before interacting\n- Wait for network idle after navigation\n- Scroll elements into view before clicking",
+  "uploadedAt": "2026-11-25T07:18:38.572Z",
+  "source": "custom",
+  "isDefault": false
+}

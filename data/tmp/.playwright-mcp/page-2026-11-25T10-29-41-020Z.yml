@@ -1,0 +1,256 @@
+- generic [ref=f1e2]:
+  - region "Skip to main content":
+    - link "Skip to main content" [ref=f1e3] [cursor=pointer]:
+      - /url: "#__docusaurus_skipToContent_fallback"
+  - navigation "Main" [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - generic [ref=f1e6]:
+        - link "Playwright logo Playwright for Java" [ref=f1e7] [cursor=pointer]:
+          - /url: /java/
+          - img "Playwright logo" [ref=f1e9]
+          - generic [ref=f1e10]: Playwright for Java
+        - link "Docs" [ref=f1e11] [cursor=pointer]:
+          - /url: /java/docs/intro
+        - link "API" [ref=f1e12] [cursor=pointer]:
+          - /url: /java/docs/api/class-playwright
+        - button "Java" [ref=f1e14] [cursor=pointer]
+        - link "Community" [ref=f1e15] [cursor=pointer]:
+          - /url: /java/community/welcome
+      - generic [ref=f1e16]:
+        - link "GitHub repository" [ref=f1e17] [cursor=pointer]:
+          - /url: https://github.com/microsoft/playwright-java
+        - link "Discord server" [ref=f1e18] [cursor=pointer]:
+          - /url: https://aka.ms/playwright/discord
+        - button "Switch between dark and light mode (currently system mode)" [ref=f1e20] [cursor=pointer]
+        - button "Search (Control+k)" [ref=f1e24] [cursor=pointer]:
+          - generic [ref=f1e25]: Search
+          - generic [ref=f1e30]:
+            - generic [ref=f1e31]: Ctrl
+            - generic [ref=f1e32]: K
+  - generic [ref=f1e33]:
+    - banner [ref=f1e34]:
+      - generic [ref=f1e35]:
+        - heading "Playwright enables reliable web automation for testing, scripting, and AI agents." [level=1] [ref=f1e36]
+        - paragraph [ref=f1e37]:
+          - text: One API to drive Chromium, Firefox, and WebKit — in your tests, your scripts, and your agent workflows. Available for
+          - link "TypeScript" [ref=f1e38] [cursor=pointer]:
+            - /url: https://playwright.dev/docs/intro
+          - text: ","
+          - link "Python" [ref=f1e39] [cursor=pointer]:
+            - /url: https://playwright.dev/python/docs/intro
+          - text: ","
+          - link ".NET" [ref=f1e40] [cursor=pointer]:
+            - /url: https://playwright.dev/dotnet/docs/intro
+          - text: ", and"
+          - link "Java" [ref=f1e41] [cursor=pointer]:
+            - /url: https://playwright.dev/java/docs/intro
+          - text: .
+        - generic [ref=f1e42]:
+          - link "Get started" [ref=f1e43] [cursor=pointer]:
+            - /url: /java/docs/intro
+          - generic [ref=f1e44]:
+            - link "Star microsoft/playwright-java on GitHub" [ref=f1e45] [cursor=pointer]:
+              - /url: https://github.com/microsoft/playwright-java
+              - text: Star
+            - link "99k+ stargazers on GitHub" [ref=f1e47] [cursor=pointer]:
+              - /url: https://github.com/microsoft/playwright-java/stargazers
+              - text: 99k+
+    - main [ref=f1e48]:
+      - generic [ref=f1e51]:
+        - generic [ref=f1e52]:
+          - heading "Playwright Test" [level=3] [ref=f1e53]
+          - paragraph [ref=f1e54]: Full-featured test runner with auto-waiting, assertions, tracing, and parallelism across Chromium, Firefox, and WebKit.
+          - code [ref=f1e55]: npm init playwright@latest
+          - link "Testing documentation" [ref=f1e57] [cursor=pointer]:
+            - /url: /java/docs/intro
+        - generic [ref=f1e58]:
+          - heading "Playwright CLI" [level=3] [ref=f1e59]
+          - paragraph [ref=f1e60]: Token-efficient browser automation for coding agents like Claude Code and GitHub Copilot. Skill-based workflows without large context overhead.
+          - code [ref=f1e61]: npm i -g @playwright/cli@latest
+          - link "CLI documentation" [ref=f1e63] [cursor=pointer]:
+            - /url: /java/docs/getting-started-cli
+        - generic [ref=f1e64]:
+          - heading "Playwright MCP" [level=3] [ref=f1e65]
+          - paragraph [ref=f1e66]: Model Context Protocol server that gives AI agents full browser control through structured accessibility snapshots.
+          - code [ref=f1e67]: npx @playwright/mcp@latest
+          - link "MCP documentation" [ref=f1e69] [cursor=pointer]:
+            - /url: /java/docs/getting-started-mcp
+      - generic [ref=f1e71]:
+        - heading "Built for testing" [level=2] [ref=f1e72]
+        - generic [ref=f1e74]:
+          - generic [ref=f1e75]:
+            - heading "Auto-wait and web-first assertions" [level=4] [ref=f1e76]
+            - paragraph [ref=f1e77]: Playwright waits for elements to be actionable before performing actions. Assertions automatically retry until conditions are met. No artificial timeouts, no flaky tests.
+            - heading "Test isolation" [level=4] [ref=f1e78]
+            - paragraph [ref=f1e79]: Each test gets a fresh browser context — equivalent to a brand new browser profile. Full isolation with near-zero overhead. Save authentication state once and reuse it across tests.
+          - generic [ref=f1e80]:
+            - heading "Resilient locators" [level=4] [ref=f1e81]
+            - paragraph [ref=f1e82]:
+              - text: "Find elements with selectors that mirror how users see the page:"
+              - code [ref=f1e83]: getByRole
+              - text: ","
+              - code [ref=f1e84]: getByLabel
+              - text: ","
+              - code [ref=f1e85]: getByPlaceholder
+              - text: ","
+              - code [ref=f1e86]: getByTestId
+              - text: . No brittle CSS paths.
+            - heading "Parallelism and sharding" [level=4] [ref=f1e87]
+            - paragraph [ref=f1e88]: Tests run in parallel by default across all configured browsers. Shard across multiple machines for faster CI. Full cross-browser coverage on every commit.
+      - generic [ref=f1e90]:
+        - heading "Built for AI agents" [level=2] [ref=f1e91]
+        - generic [ref=f1e93]:
+          - generic [ref=f1e94]:
+            - heading "Accessibility snapshots, not screenshots" [level=4] [ref=f1e95]
+            - paragraph [ref=f1e96]: Agents interact with pages through structured accessibility trees — element roles, names, and refs. Deterministic and unambiguous, no vision models required.
+            - heading "MCP server" [level=4] [ref=f1e97]
+            - paragraph [ref=f1e98]:
+              - text: Drop-in
+              - link "Model Context Protocol" [ref=f1e99] [cursor=pointer]:
+                - /url: https://modelcontextprotocol.io
+              - text: server for VS Code, Cursor, Claude Desktop, Windsurf, and any MCP client. Full browser control through standard tool calls.
+          - generic [ref=f1e100]:
+            - heading "CLI for coding agents" [level=4] [ref=f1e101]
+            - paragraph [ref=f1e102]: Token-efficient command-line interface with installable skills. Purpose-built for Claude Code, GitHub Copilot, and similar coding agents that need to balance browser automation with large codebases.
+            - heading "Session monitoring" [level=4] [ref=f1e103]
+            - paragraph [ref=f1e104]: Visual dashboard with live screencast previews of all running browser sessions. Click any session to zoom in and take control.
+      - generic [ref=f1e106]:
+        - heading "Powerful tooling" [level=2] [ref=f1e107]
+        - generic [ref=f1e109]:
+          - generic [ref=f1e110]:
+            - heading [level=4] [ref=f1e111]:
+              - link "Test generator" [ref=f1e112] [cursor=pointer]:
+                - /url: docs/codegen
+            - paragraph [ref=f1e113]: Record your actions in the browser and Playwright writes the test code. Generate assertions from the recording toolbar. Pick locators by clicking on elements.
+          - generic [ref=f1e114]:
+            - heading [level=4] [ref=f1e115]:
+              - link "Trace Viewer" [ref=f1e116] [cursor=pointer]:
+                - /url: docs/trace-viewer-intro
+            - paragraph [ref=f1e117]: Full timeline of test execution with DOM snapshots, network requests, console logs, and screenshots at every step. Investigate failures without re-running.
+          - generic [ref=f1e118]:
+            - heading [level=4] [ref=f1e119]:
+              - link "VS Code extension" [ref=f1e120] [cursor=pointer]:
+                - /url: docs/getting-started-vscode
+            - paragraph [ref=f1e121]: Run, debug, and generate tests directly in the editor. Set breakpoints, live-inspect locators in the browser, and view full execution traces in the sidebar.
+      - generic [ref=f1e123]:
+        - img "Chromium, Firefox, WebKit" [ref=f1e124]
+        - paragraph [ref=f1e125]:
+          - text: Any browser. Any platform. Chromium, Firefox, and WebKit on Linux, macOS, and Windows. Headless and headed. Also available for
+          - link "Python" [ref=f1e126] [cursor=pointer]:
+            - /url: https://playwright.dev/python/docs/intro
+          - text: ","
+          - link ".NET" [ref=f1e127] [cursor=pointer]:
+            - /url: https://playwright.dev/dotnet/docs/intro
+          - text: ", and"
+          - link "Java" [ref=f1e128] [cursor=pointer]:
+            - /url: https://playwright.dev/java/docs/intro
+          - text: .
+      - generic [ref=f1e132]:
+        - heading "Chosen by companies and open source projects" [level=2] [ref=f1e133]
+        - list [ref=f1e134]:
+          - listitem [ref=f1e135]:
+            - link [ref=f1e136] [cursor=pointer]:
+              - /url: https://code.visualstudio.com
+              - img "VS Code" [ref=f1e137]
+          - listitem [ref=f1e138]:
+            - link [ref=f1e139] [cursor=pointer]:
+              - /url: https://bing.com
+              - img "Bing" [ref=f1e140]
+          - listitem [ref=f1e141]:
+            - link [ref=f1e142] [cursor=pointer]:
+              - /url: https://outlook.com
+              - img "Outlook" [ref=f1e143]
+          - listitem [ref=f1e144]:
+            - link [ref=f1e145] [cursor=pointer]:
+              - /url: https://www.hotstar.com/
+              - img "Disney+ Hotstar" [ref=f1e146]
+          - listitem [ref=f1e147]:
+            - link [ref=f1e148] [cursor=pointer]:
+              - /url: https://github.com/mui-org/material-ui
+              - img "Material UI" [ref=f1e149]
+          - listitem [ref=f1e150]:
+            - link [ref=f1e151] [cursor=pointer]:
+              - /url: https://github.com/ing-bank/lion
+              - img "ING" [ref=f1e152]
+          - listitem [ref=f1e153]:
+            - link [ref=f1e154] [cursor=pointer]:
+              - /url: https://github.com/adobe/spectrum-web-components
+              - img "Adobe" [ref=f1e155]
+          - listitem [ref=f1e156]:
+            - link [ref=f1e157] [cursor=pointer]:
+              - /url: https://github.com/react-navigation/react-navigation
+              - img "React Navigation" [ref=f1e158]
+          - listitem [ref=f1e159]:
+            - link [ref=f1e160] [cursor=pointer]:
+              - /url: https://accessibilityinsights.io/
+              - img "Accessibility Insights" [ref=f1e161]
+  - contentinfo [ref=f1e162]:
+    - generic [ref=f1e163]:
+      - generic [ref=f1e164]:
+        - generic [ref=f1e165]:
+          - generic [ref=f1e166]: Learn
+          - list [ref=f1e167]:
+            - listitem [ref=f1e168]:
+              - link "Getting started" [ref=f1e169] [cursor=pointer]:
+                - /url: /java/docs/intro
+            - listitem [ref=f1e170]:
+              - link [ref=f1e171] [cursor=pointer]:
+                - /url: https://learn.microsoft.com/en-us/training/modules/build-with-playwright/
+                - text: Playwright Training
+                - img "(opens in new tab)" [ref=f1e172]
+            - listitem [ref=f1e174]:
+              - link "Learn Videos" [ref=f1e175] [cursor=pointer]:
+                - /url: /java/community/learn-videos
+            - listitem [ref=f1e176]:
+              - link "Feature Videos" [ref=f1e177] [cursor=pointer]:
+                - /url: /java/community/feature-videos
+        - generic [ref=f1e178]:
+          - generic [ref=f1e179]: Community
+          - list [ref=f1e180]:
+            - listitem [ref=f1e181]:
+              - link [ref=f1e182] [cursor=pointer]:
+                - /url: https://stackoverflow.com/questions/tagged/playwright
+                - text: Stack Overflow
+                - img "(opens in new tab)" [ref=f1e183]
+            - listitem [ref=f1e185]:
+              - link [ref=f1e186] [cursor=pointer]:
+                - /url: https://aka.ms/playwright/discord
+                - text: Discord
+                - img "(opens in new tab)" [ref=f1e187]
+            - listitem [ref=f1e189]:
+              - link [ref=f1e190] [cursor=pointer]:
+                - /url: https://x.com/playwrightweb
+                - text: X
+                - img "(opens in new tab)" [ref=f1e191]
+            - listitem [ref=f1e193]:
+              - link [ref=f1e194] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/playwrightweb
+                - text: LinkedIn
+                - img "(opens in new tab)" [ref=f1e195]
+        - generic [ref=f1e197]:
+          - generic [ref=f1e198]: More
+          - list [ref=f1e199]:
+            - listitem [ref=f1e200]:
+              - link [ref=f1e201] [cursor=pointer]:
+                - /url: https://github.com/microsoft/playwright-java
+                - text: GitHub
+                - img "(opens in new tab)" [ref=f1e202]
+            - listitem [ref=f1e204]:
+              - link [ref=f1e205] [cursor=pointer]:
+                - /url: https://www.youtube.com/channel/UC46Zj8pDH5tDosqm1gd7WTg
+                - text: YouTube
+                - img "(opens in new tab)" [ref=f1e206]
+            - listitem [ref=f1e208]:
+              - link [ref=f1e209] [cursor=pointer]:
+                - /url: https://dev.to/playwright
+                - text: Blog
+                - img "(opens in new tab)" [ref=f1e210]
+            - listitem [ref=f1e212]:
+              - link "Ambassadors" [ref=f1e213] [cursor=pointer]:
+                - /url: /java/community/ambassadors
+            - listitem [ref=f1e214]:
+              - link [ref=f1e215] [cursor=pointer]:
+                - /url: https://go.microsoft.com/fwlink/?LinkId=521839
+                - text: Microsoft Privacy Statement
+                - img "(opens in new tab)" [ref=f1e216]
+      - generic [ref=f1e218]: Copyright © 2026 Microsoft

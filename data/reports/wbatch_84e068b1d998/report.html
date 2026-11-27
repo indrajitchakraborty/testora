@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Testora Suite Report — TC-001 · 3-Browser Parallel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; color: #111827; background: #f8fafc; line-height: 1.5; }
+    .container { max-width: 1080px; margin: 0 auto; }
+    .header { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+    .brand { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #635bff; }
+    h1 { margin: 4px 0 6px; font-size: 20px; }
+    .subtitle { font-size: 12px; color: #64748b; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat-val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; page-break-inside: avoid; }
+    .assert-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .assert-table th, .assert-table td { border-bottom: 1px solid #e5e7eb; padding: 7px 10px; text-align: left; vertical-align: top; }
+    .assert-table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .exp-val { background: #eff6ff; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-pass { background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-fail { background: #fee2e2; color: #b91c1c; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="brand">Testora Parallel Suite Report</div>
+        <h1>TC-001 · 3-Browser Parallel</h1>
+        <div class="subtitle">
+          Batch ID: <code>wbatch_84e068b1d998</code> · Mode: <strong>Parallel (3 workers)</strong><br/>
+          Started: 2026-11-27T11:13:22.601Z · Completed: 2026-11-27T11:14:27.276Z · Report Generated: 2026-11-27T11:14:27.489Z
+        </div>
+      </div>
+      <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+    </div>
+
+    
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Total Tests</div><div class="stat-val">3</div></div>
+      <div class="stat"><div class="stat-label">Passed</div><div class="stat-val" style="color:#15803d;">0</div></div>
+      <div class="stat"><div class="stat-label">Failed</div><div class="stat-val" style="color:#b91c1c;">3</div></div>
+      <div class="stat"><div class="stat-label">Assertions</div><div class="stat-val">0/3</div></div>
+      <div class="stat"><div class="stat-label">Wall Duration</div><div class="stat-val">64.67s</div></div>
+      <div class="stat"><div class="stat-label">Time Saved</div><div class="stat-val">72.50s</div></div>
+    </div>
+
+    
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-001: Verify Welcome Demo Portal renders Email and Continue</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_9c5d08dcc64d</code> · Worker #1 · Chromium (Headless) · http://127.0.0.1:50335/ · 35.47s
+            </div>
+          </div>
+          <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>3/3</strong> passed ·
+          Assertions: <strong>0/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span></td>
+                        <td>Page displays &quot;Submitted&quot;</td>
+                        <td><code class="exp-val">Submitted</code></td>
+                        <td><code class="act-fail">Not found on page (http://127.0.0.1:50335/)</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Navigate to http://127.0.0.1:50335/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Testora Demo Portal&quot;
+                    
+                  </td>
+                  <td>1.04s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>goto http://127.0.0.1:50335/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    —
+                    
+                  </td>
+                  <td>163ms</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>assert_text Welcome Demo Portal</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    —
+                    
+                  </td>
+                  <td>193ms</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-001: Verify Welcome Demo Portal renders Email and Continue</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_9735a36ef6d6</code> · Worker #2 · Firefox (Headless) · http://127.0.0.1:50335/ · 64.64s
+            </div>
+          </div>
+          <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>3/3</strong> passed ·
+          Assertions: <strong>0/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span></td>
+                        <td>Page displays &quot;Submitted&quot;</td>
+                        <td><code class="exp-val">Submitted</code></td>
+                        <td><code class="act-fail">Not found on page (http://127.0.0.1:50335/)</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Navigate to http://127.0.0.1:50335/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Testora Demo Portal&quot;
+                    
+                  </td>
+                  <td>5.50s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>goto http://127.0.0.1:50335/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    —
+                    
+                  </td>
+                  <td>248ms</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>assert_text Welcome Demo Portal</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    —
+                    
+                  </td>
+                  <td>319ms</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-001: Verify Welcome Demo Portal renders Email and Continue</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_cf6c41491252</code> · Worker #3 · WebKit (Headless) · http://127.0.0.1:50335/ · 37.05s
+            </div>
+          </div>
+          <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>3/3</strong> passed ·
+          Assertions: <strong>0/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span></td>
+                        <td>Page displays &quot;Submitted&quot;</td>
+                        <td><code class="exp-val">Submitted</code></td>
+                        <td><code class="act-fail">Not found on page (http://127.0.0.1:50335/)</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Navigate to http://127.0.0.1:50335/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Testora Demo Portal&quot;
+                    
+                  </td>
+                  <td>1.76s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>goto http://127.0.0.1:50335/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    —
+                    
+                  </td>
+                  <td>678ms</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>assert_text Welcome Demo Portal</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    —
+                    
+                  </td>
+                  <td>1.21s</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+  </div>
+</body>
+</html>

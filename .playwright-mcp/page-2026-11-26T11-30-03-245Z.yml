@@ -1,0 +1,117 @@
+- generic [ref=e95]:
+  - complementary [ref=e96]:
+    - generic [ref=e97]:
+      - button "Testora" [ref=e99] [cursor=pointer]
+      - navigation [ref=e105]:
+        - button "Dashboard" [ref=e106] [cursor=pointer]
+        - button "Projects" [ref=e113] [cursor=pointer]
+        - button "Web Tests" [ref=e117] [cursor=pointer]
+        - button "Test Runs" [ref=e122] [cursor=pointer]
+        - button "Playwright MCP" [ref=e127] [cursor=pointer]
+        - button "Playwright CLI" [ref=e132] [cursor=pointer]
+        - button "Reports" [ref=e136] [cursor=pointer]
+        - button "Settings" [ref=e141] [cursor=pointer]
+      - generic [ref=e146]:
+        - button "Help & Documentation" [ref=e147] [cursor=pointer]
+        - button "Application Preferences" [ref=e152] [cursor=pointer]
+  - generic [ref=e155]:
+    - banner [ref=e156]:
+      - navigation "Breadcrumb" [ref=e158]:
+        - button "Web Testing" [ref=e159] [cursor=pointer]
+        - generic [ref=e162]: Dashboard
+      - generic [ref=e163]:
+        - group "Testing Approach Switcher" [ref=e164]:
+          - button "Web Testing" [ref=e165] [cursor=pointer]
+          - button "API Testing" [ref=e170] [cursor=pointer]
+        - button "Switch" [ref=e175] [cursor=pointer]
+        - searchbox "Search workspace" [ref=e181]
+        - button "Notifications" [ref=e184] [cursor=pointer]
+        - button "Help & Documentation" [ref=e188] [cursor=pointer]
+    - main [ref=e192]:
+      - generic [ref=e193]:
+        - generic [ref=e194]:
+          - generic [ref=e195]:
+            - heading "Web Testing Workspace" [level=1] [ref=e196]
+            - paragraph [ref=e197]: Automate browser journeys with natural language and Playwright.
+          - generic [ref=e198]:
+            - button "New Web Test" [ref=e199] [cursor=pointer]
+            - button "Create Project" [ref=e201] [cursor=pointer]
+        - generic [ref=e203]:
+          - generic [ref=e204]:
+            - paragraph [ref=e205]: Total Projects
+            - paragraph [ref=e206]: "1"
+          - generic [ref=e207]:
+            - paragraph [ref=e208]: Total Tests
+            - paragraph [ref=e209]: "1"
+          - generic [ref=e210]:
+            - paragraph [ref=e211]: Passed Tests
+            - paragraph [ref=e212]: "19"
+          - generic [ref=e213]:
+            - paragraph [ref=e214]: Failed Tests
+            - paragraph [ref=e215]: "8"
+        - generic [ref=e216]:
+          - generic [ref=e217]:
+            - heading "Recent Execution Activity" [level=3] [ref=e218]
+            - generic [ref=e219]:
+              - generic [ref=e220]: Passed
+              - generic [ref=e222]: Failed
+          - generic [ref=e224]:
+            - generic [ref=e225]:
+              - 'generic "#1: 1 passed, 0 failed" [ref=e226]'
+              - generic [ref=e228]: "#1"
+            - generic [ref=e229]:
+              - 'generic "#2: 1 passed, 0 failed" [ref=e230]'
+              - generic [ref=e232]: "#2"
+            - generic [ref=e233]:
+              - 'generic "#3: 0 passed, 1 failed" [ref=e234]'
+              - generic [ref=e236]: "#3"
+            - generic [ref=e237]:
+              - 'generic "#4: 0 passed, 1 failed" [ref=e238]'
+              - generic [ref=e240]: "#4"
+            - generic [ref=e241]:
+              - 'generic "#5: 1 passed, 0 failed" [ref=e242]'
+              - generic [ref=e244]: "#5"
+            - generic [ref=e245]:
+              - 'generic "#6: 1 passed, 0 failed" [ref=e246]'
+              - generic [ref=e248]: "#6"
+            - generic [ref=e249]:
+              - 'generic "#7: 1 passed, 0 failed" [ref=e250]'
+              - generic [ref=e252]: "#7"
+        - generic [ref=e253]:
+          - generic [ref=e254]:
+            - heading "Recent Executions" [level=2] [ref=e256]
+            - generic [ref=e257]:
+              - button [ref=e258] [cursor=pointer]:
+                - generic [ref=e259]:
+                  - paragraph [ref=e260]: REA Parallel Chromium Headed
+                  - paragraph [ref=e261]: Test · Chromium · 28.06s
+                - generic [ref=e262]: Passed
+              - button [ref=e265] [cursor=pointer]:
+                - generic [ref=e266]:
+                  - paragraph [ref=e267]: REA Parallel WebKit Headed
+                  - paragraph [ref=e268]: Test · WebKit · 23.40s
+                - generic [ref=e269]: Passed
+              - button [ref=e272] [cursor=pointer]:
+                - generic [ref=e273]:
+                  - paragraph [ref=e274]: REA Firefox Headed IPv6 test
+                  - paragraph [ref=e275]: Test · Firefox · 20.33s
+                - generic [ref=e276]: Passed
+              - button [ref=e279] [cursor=pointer]:
+                - generic [ref=e280]:
+                  - paragraph [ref=e281]: REA Firefox Headed preview check 3
+                  - paragraph [ref=e282]: Test · Firefox · 40.20s
+                - generic [ref=e283]: Failed
+              - button [ref=e286] [cursor=pointer]:
+                - generic [ref=e287]:
+                  - paragraph [ref=e288]: REA debug Firefox Headed preview 2
+                  - paragraph [ref=e289]: Test · Firefox · 40.12s
+                - generic [ref=e290]: Failed
+          - generic [ref=e293]:
+            - heading "Recent Projects" [level=2] [ref=e295]
+            - button "Test https://playwright.dev/ 1 tests Production" [ref=e297] [cursor=pointer]:
+              - generic [ref=e298]:
+                - paragraph [ref=e299]: Test
+                - paragraph [ref=e300]: https://playwright.dev/
+              - generic [ref=e301]:
+                - generic [ref=e302]: 1 tests
+                - generic [ref=e303]: Production

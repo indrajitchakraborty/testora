@@ -1,0 +1,42 @@
+- generic [ref=f4e3]:
+  - banner [ref=f4e4]:
+    - generic [ref=f4e5]: Testora
+    - generic [ref=f4e10]: Test smarter. Automate faster. Ship confidently.
+  - main [ref=f4e11]:
+    - generic [ref=f4e12]:
+      - generic [ref=f4e13]:
+        - heading "What would you like to test?" [level=1] [ref=f4e14]
+        - paragraph [ref=f4e15]: Choose your testing approach to get started.
+      - generic [ref=f4e16]:
+        - button "Web Application Testing Automate websites, browser interactions and end-to-end user journeys. Browser automation. UI testing. End-to-end testing. Cross-browser testing. Screenshots and reports. Continue with Web" [ref=f4e17] [cursor=pointer]:
+          - generic [ref=f4e18]:
+            - heading "Web Application Testing" [level=2] [ref=f4e23]
+            - paragraph [ref=f4e24]: Automate websites, browser interactions and end-to-end user journeys.
+            - list [ref=f4e25]:
+              - listitem [ref=f4e26]:
+                - generic [ref=f4e30]: Browser automation.
+              - listitem [ref=f4e31]:
+                - generic [ref=f4e35]: UI testing.
+              - listitem [ref=f4e36]:
+                - generic [ref=f4e40]: End-to-end testing.
+              - listitem [ref=f4e41]:
+                - generic [ref=f4e45]: Cross-browser testing.
+              - listitem [ref=f4e46]:
+                - generic [ref=f4e50]: Screenshots and reports.
+          - button "Continue with Web" [ref=f4e52]
+        - button "API Testing Create, execute and validate API requests using AI-powered automation. REST API testing. HTTP methods. Headers and authentication. Request and response validation. API execution reports. Continue with API" [ref=f4e56] [cursor=pointer]:
+          - generic [ref=f4e57]:
+            - heading "API Testing" [level=2] [ref=f4e62]
+            - paragraph [ref=f4e63]: Create, execute and validate API requests using AI-powered automation.
+            - list [ref=f4e64]:
+              - listitem [ref=f4e65]:
+                - generic [ref=f4e69]: REST API testing.
+              - listitem [ref=f4e70]:
+                - generic [ref=f4e74]: HTTP methods.
+              - listitem [ref=f4e75]:
+                - generic [ref=f4e79]: Headers and authentication.
+              - listitem [ref=f4e80]:
+                - generic [ref=f4e84]: Request and response validation.
+              - listitem [ref=f4e85]:
+                - generic [ref=f4e89]: API execution reports.
+          - button "Continue with API" [ref=f4e91]

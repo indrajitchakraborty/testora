@@ -1,0 +1,14 @@
+- generic [ref=e1]:
+  - heading "Sign In Portal" [level=1] [ref=e2]
+  - text: Username
+  - textbox "Username" [ref=e3]:
+    - /placeholder: Enter username
+    - text: bob
+  - text: Password
+  - textbox "Password" [ref=e4]:
+    - /placeholder: Enter password
+    - text: pass456
+  - button "Login" [active] [ref=e5]
+  - generic [ref=e6]: Login Successful
+  - link "Go to Dashboard" [ref=e8] [cursor=pointer]:
+    - /url: /dashboard

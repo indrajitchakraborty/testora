@@ -1,0 +1,9 @@
+- generic [active] [ref=e1]:
+  - heading "Sign In Portal" [level=1] [ref=e2]
+  - text: Username
+  - textbox "Username" [ref=e3]:
+    - /placeholder: Enter username
+  - text: Password
+  - textbox "Password" [ref=e4]:
+    - /placeholder: Enter password
+  - button "Login" [ref=e5]

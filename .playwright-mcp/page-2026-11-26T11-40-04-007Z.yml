@@ -1,0 +1,181 @@
+- generic [ref=f6e95]:
+  - complementary [ref=f6e96]:
+    - generic [ref=f6e97]:
+      - button "Testora" [ref=f6e99] [cursor=pointer]
+      - navigation [ref=f6e105]:
+        - button "Dashboard" [ref=f6e106] [cursor=pointer]
+        - button "Projects" [ref=f6e113] [cursor=pointer]
+        - button "Web Tests" [ref=f6e117] [cursor=pointer]
+        - button "Test Runs" [ref=f6e122] [cursor=pointer]
+        - button "Playwright MCP" [ref=f6e127] [cursor=pointer]
+        - button "Playwright CLI" [ref=f6e132] [cursor=pointer]
+        - button "Reports" [ref=f6e136] [cursor=pointer]
+        - button "Settings" [ref=f6e141] [cursor=pointer]
+      - generic [ref=f6e146]:
+        - button "Help & Documentation" [ref=f6e147] [cursor=pointer]
+        - button "Application Preferences" [ref=f6e152] [cursor=pointer]
+  - generic [ref=f6e155]:
+    - banner [ref=f6e156]:
+      - navigation "Breadcrumb" [ref=f6e158]:
+        - button "Web Testing" [ref=f6e159] [cursor=pointer]
+        - generic [ref=f6e307]: Web AI Test Builder
+      - generic [ref=f6e163]:
+        - group "Testing Approach Switcher" [ref=f6e164]:
+          - button "Web Testing" [ref=f6e165] [cursor=pointer]
+          - button "API Testing" [ref=f6e170] [cursor=pointer]
+        - button "Switch" [ref=f6e175] [cursor=pointer]
+        - searchbox "Search workspace" [ref=f6e181]
+        - button "Notifications" [ref=f6e184] [cursor=pointer]
+        - button "Help & Documentation" [ref=f6e188] [cursor=pointer]
+    - main [ref=f6e192]:
+      - generic [ref=f6e308]:
+        - generic [ref=f6e309]:
+          - generic [ref=f6e310]:
+            - generic [ref=f6e311]:
+              - button "Test" [ref=f6e312] [cursor=pointer]
+              - generic [ref=f6e315]: Untitled Web Test
+            - heading "Web AI Test Builder" [level=1] [ref=f6e316]
+          - generic [ref=f6e317]:
+            - 'button "LLM: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b" [ref=f6e318] [cursor=pointer]'
+            - button "Save Test" [ref=f6e322] [cursor=pointer]
+            - button "Run Test" [ref=f6e327] [cursor=pointer]
+        - generic [ref=f6e330]:
+          - generic [ref=f6e331]:
+            - generic [ref=f6e332]:
+              - generic [ref=f6e333]: Test Name*
+              - textbox "Test Name*" [ref=f6e335]:
+                - /placeholder: Login Flow
+                - text: Untitled Web Test
+            - generic [ref=f6e336]:
+              - generic [ref=f6e337]: Website URL*
+              - textbox "Website URL*" [ref=f6e339]:
+                - /placeholder: https://app.example.com
+                - text: https://playwright.dev/
+            - generic [ref=f6e340]:
+              - generic [ref=f6e341]: Project
+              - combobox "Project" [ref=f6e343] [cursor=pointer]:
+                - option "Test" [selected]
+            - generic [ref=f6e344]:
+              - generic [ref=f6e345]: Execution Strategy
+              - combobox "Execution Strategy" [ref=f6e347] [cursor=pointer]:
+                - option "Individual"
+                - option "Parallel" [selected]
+            - generic [ref=f6e494]:
+              - generic [ref=f6e495]: Browsers
+              - generic [ref=f6e496]:
+                - generic [ref=f6e497]:
+                  - checkbox "Chromium" [checked] [ref=f6e498]
+                  - text: Chromium
+                - generic [ref=f6e499]:
+                  - checkbox "Firefox" [checked] [active] [ref=f6e500]
+                  - text: Firefox
+                - generic [ref=f6e501]:
+                  - checkbox "WebKit" [checked] [ref=f6e502]
+                  - text: WebKit
+            - generic [ref=f6e352]:
+              - generic [ref=f6e353]: Browser Mode
+              - combobox "Browser Mode" [ref=f6e355] [cursor=pointer]:
+                - option "Headed — live preview"
+                - option "Headless" [selected]
+          - generic [ref=f6e356]:
+            - generic [ref=f6e357]:
+              - generic [ref=f6e358]: Step Timeout (ms)
+              - spinbutton "Step Timeout (ms)" [ref=f6e360]: "15000"
+            - generic [ref=f6e361]:
+              - generic [ref=f6e362]: Max Retries (0–3)
+              - spinbutton "Max Retries (0–3)" [ref=f6e364]: "2"
+        - generic [ref=f6e365]:
+          - generic [ref=f6e366]:
+            - generic [ref=f6e367]:
+              - heading "Describe what you want to test" [level=2] [ref=f6e368]
+              - paragraph [ref=f6e369]: Select the AI agent responsible for processing your natural-language input.
+            - generic [ref=f6e370]:
+              - button "AI Enhance Prompt" [disabled]
+              - button "Clear Prompt" [disabled]
+          - generic [ref=f6e371]:
+            - generic [ref=f6e372]:
+              - generic [ref=f6e373]: "AI Agent:"
+              - combobox "AI Agent" [ref=f6e377] [cursor=pointer]:
+                - 'option "Built-in Planner / LLM (custom: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)"'
+                - option "Claude Code (2.1.162 (Claude Code))" [selected]
+                - option "Gemini CLI (0.71.1)"
+                - option "OpenAI Codex CLI (codex-cli 0.128.0)"
+                - option "GitHub Copilot CLI (GitHub Copilot CLI 1.0.116.)"
+                - option "Qwen Code (0.21.11)"
+                - option "OpenCode (1.19.5)"
+              - generic [ref=f6e378]: Installed
+              - generic [ref=f6e380]:
+                - text: "App LLM:"
+                - strong [ref=f6e381]: custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
+            - generic [ref=f6e382]:
+              - button "Test Agent" [ref=f6e383] [cursor=pointer]
+              - button "Refresh detected AI agents" [ref=f6e390] [cursor=pointer]
+          - 'textbox "Example: Open the website, navigate to the login page, enter the username and password, click Login, and verify that the dashboard is displayed." [ref=f6e396]'
+          - generic [ref=f6e397]:
+            - generic [ref=f6e398]:
+              - generic [ref=f6e399]: "Example prompts:"
+              - button "Example 1" [ref=f6e400] [cursor=pointer]
+              - button "Example 2" [ref=f6e401] [cursor=pointer]
+              - button "Example 3" [ref=f6e402] [cursor=pointer]
+            - generic [ref=f6e403]:
+              - button "Save Test" [ref=f6e404] [cursor=pointer]
+              - button "Run Test" [ref=f6e405] [cursor=pointer]
+        - generic [ref=f6e408]:
+          - generic [ref=f6e409]:
+            - generic [ref=f6e410]:
+              - generic [ref=f6e411]:
+                - heading "Test Assertions (Expected vs Actual)" [level=2] [ref=f6e415]
+                - generic [ref=f6e416]: 0 active
+              - paragraph [ref=f6e417]: Define exact assertions to verify after your steps run. Reports compare Expected vs Actual for every check.
+            - button "Add Assertion" [ref=f6e419] [cursor=pointer]
+          - generic [ref=f6e421]:
+            - generic [ref=f6e422]: "Quick add:"
+            - button "+ Text Visible" [ref=f6e423] [cursor=pointer]
+            - button "+ Element Text" [ref=f6e424] [cursor=pointer]
+            - button "+ URL Contains" [ref=f6e425] [cursor=pointer]
+            - button "+ Title Contains" [ref=f6e426] [cursor=pointer]
+            - button "+ No Console Errors" [ref=f6e427] [cursor=pointer]
+          - generic [ref=f6e428]:
+            - text: No explicit assertions configured yet. Add assertions above (or include
+            - code [ref=f6e429]: verify "..."
+            - text: steps in your prompt) to capture Expected vs Actual results in reports.
+        - generic [ref=f6e430]:
+          - heading "Execution Engine Selection" [level=2] [ref=f6e431]
+          - generic [ref=f6e432]:
+            - generic [ref=f6e433] [cursor=pointer]:
+              - generic [ref=f6e440]:
+                - heading "Playwright MCP" [level=3] [ref=f6e441]
+                - paragraph [ref=f6e442]: Connect your Playwright MCP server and execute via dynamically discovered tools.
+              - generic [ref=f6e443]:
+                - generic [ref=f6e444]:
+                  - combobox [ref=f6e445]:
+                    - option "No MCP servers configured" [selected]
+                  - generic [ref=f6e446]: Disconnected
+                - generic [ref=f6e448]:
+                  - button "Configure Server" [ref=f6e449]
+                  - button "Test Connection" [disabled]
+            - generic [ref=f6e453] [cursor=pointer]:
+              - generic [ref=f6e459]:
+                - heading "Playwright CLI" [level=3] [ref=f6e460]
+                - paragraph [ref=f6e461]: Execute browser automation using local Playwright & selected CLI skill.
+              - generic [ref=f6e465]:
+                - generic [ref=f6e466]:
+                  - generic [ref=f6e467]:
+                    - generic [ref=f6e468]: "CLI:"
+                    - generic [ref=f6e469]: Installed
+                  - generic [ref=f6e471]:
+                    - generic [ref=f6e472]: "Runtime:"
+                    - generic [ref=f6e473]: Installed
+                  - generic [ref=f6e475]:
+                    - generic [ref=f6e476]: "Skill:"
+                    - generic [ref=f6e477]: Installed
+                - generic [ref=f6e479]:
+                  - generic [ref=f6e480]: CLI Skill Selection
+                  - combobox "CLI Skill Selection" [ref=f6e482]:
+                    - option "Workspace Default (playwright-cli (Claude Default))"
+                    - option "playwright-cli (Agents Default) [Default Installed]"
+                    - option "playwright-cli (Claude Default) [Default Installed]" [selected]
+                    - option "rea-validation-skill (Uploaded) [User Uploaded]"
+                - generic [ref=f6e483]:
+                  - button "Configure CLI & Skills" [ref=f6e484]
+                  - button "Verify Installation" [ref=f6e488]

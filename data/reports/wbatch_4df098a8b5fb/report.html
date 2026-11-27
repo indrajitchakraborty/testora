@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Testora Suite Report — Parallel Suite (5 tests)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; color: #111827; background: #f8fafc; line-height: 1.5; }
+    .container { max-width: 1080px; margin: 0 auto; }
+    .header { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+    .brand { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #635bff; }
+    h1 { margin: 4px 0 6px; font-size: 20px; }
+    .subtitle { font-size: 12px; color: #64748b; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat-val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; page-break-inside: avoid; }
+    .assert-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .assert-table th, .assert-table td { border-bottom: 1px solid #e5e7eb; padding: 7px 10px; text-align: left; vertical-align: top; }
+    .assert-table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .exp-val { background: #eff6ff; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-pass { background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-fail { background: #fee2e2; color: #b91c1c; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="brand">Testora Parallel Suite Report</div>
+        <h1>Parallel Suite (5 tests)</h1>
+        <div class="subtitle">
+          Batch ID: <code>wbatch_4df098a8b5fb</code> · Mode: <strong>Parallel (3 workers)</strong><br/>
+          Started: 2026-11-27T10:51:09.520Z · Completed: 2026-11-27T10:53:12.335Z · Report Generated: 2026-11-27T10:53:12.669Z
+        </div>
+      </div>
+      <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+    </div>
+
+    
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Total Tests</div><div class="stat-val">5</div></div>
+      <div class="stat"><div class="stat-label">Passed</div><div class="stat-val" style="color:#15803d;">4</div></div>
+      <div class="stat"><div class="stat-label">Failed</div><div class="stat-val" style="color:#b91c1c;">1</div></div>
+      <div class="stat"><div class="stat-label">Assertions</div><div class="stat-val">5/6</div></div>
+      <div class="stat"><div class="stat-label">Wall Duration</div><div class="stat-val">122.81s</div></div>
+      <div class="stat"><div class="stat-label">Time Saved</div><div class="stat-val">106.69s</div></div>
+    </div>
+
+    
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-005: Positive login form accepts valid student credentials before submission</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_ac980e85649e</code> · Worker #1 · Chromium (Headless) · https://practicetestautomation.com/practice-test-login/ · 29.54s
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>5/5</strong> passed ·
+          Assertions: <strong>2/2</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                        <td>Element &quot;#username&quot; is visible</td>
+                        <td><code class="exp-val">#username</code></td>
+                        <td><code class="act-pass">Visible (selector(#username))</code></td>
+                      </tr><tr>
+                        <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                        <td>Element &quot;#password&quot; is visible</td>
+                        <td><code class="exp-val">#password</code></td>
+                        <td><code class="act-pass">Visible (selector(#password))</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Open the practice test login page</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Test Login | Practice Test Automation&quot;
+                    
+                  </td>
+                  <td>2.79s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>Fill username field with student</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#username&quot; (selector(#username))
+                    
+                  </td>
+                  <td>1.43s</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>Fill password field with Password123</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#password&quot; (selector(#password))
+                    
+                  </td>
+                  <td>1.80s</td>
+                </tr><tr>
+                  <td>4</td>
+                  <td>Verify username field contains student</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Verified &quot;student&quot; is visible
+                    <div style="margin-top:4px;font-size:11px;"><strong>Expected:</strong> <code>Visible: &quot;student&quot;</code> · <strong>Actual:</strong> <code>Found &quot;student&quot; on page</code></div>
+                  </td>
+                  <td>248ms</td>
+                </tr><tr>
+                  <td>5</td>
+                  <td>Verify password field contains Password123</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Verified &quot;Password123&quot; is visible
+                    <div style="margin-top:4px;font-size:11px;"><strong>Expected:</strong> <code>Visible: &quot;Password123&quot;</code> · <strong>Actual:</strong> <code>Found &quot;Password123&quot; on page</code></div>
+                  </td>
+                  <td>998ms</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-004: Positive login with valid credentials changes page URL away from login page</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_60f1130cbe6d</code> · Worker #2 · Chromium (Headless) · https://practicetestautomation.com/logged-in-successfully/ · 34.69s
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>5/5</strong> passed ·
+          Assertions: <strong>1/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                        <td>URL contains &quot;logged-in-successfully&quot;</td>
+                        <td><code class="exp-val">logged-in-successfully</code></td>
+                        <td><code class="act-pass">https://practicetestautomation.com/logged-in-successfully/</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Open the practice test login page</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Test Login | Practice Test Automation&quot;
+                    
+                  </td>
+                  <td>2.95s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>Fill username field with student</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#username&quot; (selector(#username))
+                    
+                  </td>
+                  <td>1.85s</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>Fill password field with Password123</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#password&quot; (selector(#password))
+                    
+                  </td>
+                  <td>1.04s</td>
+                </tr><tr>
+                  <td>4</td>
+                  <td>Click submit button</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Clicked &quot;#submit&quot; (selector(#submit))
+                    
+                  </td>
+                  <td>4.68s</td>
+                </tr><tr>
+                  <td>5</td>
+                  <td>Verify current URL contains logged-in-successfully</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Verified URL: https://practicetestautomation.com/logged-in-successfully/
+                    <div style="margin-top:4px;font-size:11px;"><strong>Expected:</strong> <code>URL includes &quot;logged-in-successfully&quot;</code> · <strong>Actual:</strong> <code>https://practicetestautomation.com/logged-in-successfully/</code></div>
+                  </td>
+                  <td>1.34s</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-003: Positive login with valid credentials displays Log out button</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_d7bcfb61b795</code> · Worker #3 · Chromium (Headless) · https://practicetestautomation.com/logged-in-successfully/ · 30.52s
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>5/5</strong> passed ·
+          Assertions: <strong>1/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                        <td>Element &quot;Log out&quot; is visible</td>
+                        <td><code class="exp-val">Log out</code></td>
+                        <td><code class="act-pass">Visible (role=link(Log out))</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Open the practice test login page</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Test Login | Practice Test Automation&quot;
+                    
+                  </td>
+                  <td>2.97s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>Fill username field with student</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#username&quot; (selector(#username))
+                    
+                  </td>
+                  <td>1.04s</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>Fill password field with Password123</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#password&quot; (selector(#password))
+                    
+                  </td>
+                  <td>1.37s</td>
+                </tr><tr>
+                  <td>4</td>
+                  <td>Click submit button</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Clicked &quot;#submit&quot; (selector(#submit))
+                    
+                  </td>
+                  <td>3.64s</td>
+                </tr><tr>
+                  <td>5</td>
+                  <td>Verify Log out button is displayed</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Verified &quot;Log out&quot; is visible
+                    <div style="margin-top:4px;font-size:11px;"><strong>Expected:</strong> <code>Visible: &quot;Log out&quot;</code> · <strong>Actual:</strong> <code>Found &quot;Log out&quot; on page</code></div>
+                  </td>
+                  <td>225ms</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-002: Positive login with valid credentials displays success confirmation text</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_d33562c9f29b</code> · Worker #1 · Chromium (Headless) · https://practicetestautomation.com/logged-in-successfully/ · 42.59s
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>5/5</strong> passed ·
+          Assertions: <strong>1/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                        <td>Page displays &quot;Congratulations&quot;</td>
+                        <td><code class="exp-val">Congratulations</code></td>
+                        <td><code class="act-pass">Visible on page (Press &quot;Enter&quot; to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Logged In Successfully Congratulations student. You successf)</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Open the practice test login page</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Test Login | Practice Test Automation&quot;
+                    
+                  </td>
+                  <td>6.52s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>Fill username field with student</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#username&quot; (selector(#username))
+                    
+                  </td>
+                  <td>1.11s</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>Fill password field with Password123</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#password&quot; (selector(#password))
+                    
+                  </td>
+                  <td>667ms</td>
+                </tr><tr>
+                  <td>4</td>
+                  <td>Click submit button</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Clicked &quot;#submit&quot; (selector(#submit))
+                    
+                  </td>
+                  <td>3.69s</td>
+                </tr><tr>
+                  <td>5</td>
+                  <td>Verify Congratulations text is visible</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Verified &quot;Congratulations&quot; is visible
+                    <div style="margin-top:4px;font-size:11px;"><strong>Expected:</strong> <code>Visible: &quot;Congratulations&quot;</code> · <strong>Actual:</strong> <code>Found &quot;Congratulations&quot; on page</code></div>
+                  </td>
+                  <td>302ms</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">TC-001: Positive login with valid credentials redirects to success page</h3>
+            <div style="font-size:11px;color:#64748b;">
+              Run <code>wrun_5f6e4297866a</code> · Worker #3 · Chromium (Headless) · https://practicetestautomation.com/practice-test-login/ · 92.15s
+            </div>
+          </div>
+          <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:10px;">
+          Steps: <strong>3/5</strong> passed ·
+          Assertions: <strong>0/1</strong> passed
+          
+        </div>
+
+        <table class="assert-table" style="margin-bottom:12px;">
+                <thead>
+                  <tr><th>Status</th><th>Assertion</th><th>Expected</th><th>Actual</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                        <td><span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span></td>
+                        <td>URL contains &quot;practicetestautomation.com/logged-in-successfully/&quot;</td>
+                        <td><code class="exp-val">practicetestautomation.com/logged-in-successfully/</code></td>
+                        <td><code class="act-fail">Skipped because a preceding test step failed</code></td>
+                      </tr>
+                </tbody>
+              </table>
+
+        <table class="assert-table">
+          <thead>
+            <tr><th>#</th><th>Step</th><th>Status</th><th>Detail / Expected vs Actual</th><th>Duration</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+                  <td>1</td>
+                  <td>Open https://practicetestautomation.com/practice-test-login/</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Loaded HTTP 200 — &quot;Test Login | Practice Test Automation&quot;
+                    
+                  </td>
+                  <td>5.49s</td>
+                </tr><tr>
+                  <td>2</td>
+                  <td>Fill #username with student</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#username&quot; (selector(#username))
+                    
+                  </td>
+                  <td>1.56s</td>
+                </tr><tr>
+                  <td>3</td>
+                  <td>Fill #password with Password123</td>
+                  <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                  <td>
+                    Filled &quot;#password&quot; (selector(#password))
+                    
+                  </td>
+                  <td>702ms</td>
+                </tr><tr>
+                  <td>4</td>
+                  <td>Click #submit</td>
+                  <td><span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span></td>
+                  <td>
+                    Timed out after 15000ms waiting for target element.
+                    
+                  </td>
+                  <td>48.75s</td>
+                </tr><tr>
+                  <td>5</td>
+                  <td>Verify URL contains practicetestautomation.com/logged-in-successfully/</td>
+                  <td><span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">Skipped</span></td>
+                  <td>
+                    Skipped after earlier failure.
+                    
+                  </td>
+                  <td>0ms</td>
+                </tr>
+          </tbody>
+        </table>
+      </section>
+  </div>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testora Automation Report — Untitled Web Test</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: #111827;
+      background: #f8fafc;
+      line-height: 1.5;
+    }
+    .container { max-width: 1060px; margin: 0 auto; }
+    .header {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .brand { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #635bff; }
+    h1 { margin: 4px 0 6px; font-size: 20px; font-weight: 700; }
+    .subtitle { font-size: 12px; color: #64748b; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #111827; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 20px;
+      font-size: 12px;
+    }
+    .meta-item span { color: #64748b; }
+    .assert-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .assert-table th, .assert-table td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .assert-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #64748b;
+      background: #f8fafc;
+    }
+    .sub-type { font-size: 10px; color: #64748b; font-family: ui-monospace, Menlo, monospace; }
+    .exp-val { background: #eff6ff; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-pass { background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-fail { background: #fee2e2; color: #b91c1c; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .err-note { color: #b91c1c; font-size: 11px; margin-top: 4px; }
+    .ea-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .ea-box {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .ea-box span { color: #64748b; font-weight: 600; }
+    .step-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .step-title { font-size: 14px; font-weight: 600; color: #111827; }
+    .step-time { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .meta-chip {
+      font-size: 11px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .step-detail {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .detail-error {
+      color: #b91c1c;
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .shot-wrap {
+      margin-top: 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .shot-wrap img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; }
+    .no-shot {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      font-style: italic;
+    }
+    .error-panel { border-color: #fecaca; background: #fef2f2; }
+    .error-panel h2 { color: #b91c1c; }
+    .error-panel ul { margin: 0; padding-left: 18px; font-size: 12px; color: #b91c1c; }
+    pre {
+      margin: 0;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #334155;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .step-card, .panel, .header, .stat { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="brand">Testora Web Automation Report</div>
+        <h1>Untitled Web Test</h1>
+        <div class="subtitle">
+          Run ID: <code>wrun_48a9bc40febe</code> · Generated: 2026-11-26T12:58:33.219Z
+           · Batch: <code>wbatch_b9d53e31ca73</code> (Worker #1)
+        </div>
+      </div>
+      <span class="badge" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;">Stopped</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Total Steps</div><div class="stat-val">6</div></div>
+      <div class="stat"><div class="stat-label">Steps Passed</div><div class="stat-val" style="color:#15803d;">0</div></div>
+      <div class="stat"><div class="stat-label">Steps Failed</div><div class="stat-val" style="color:#b91c1c;">1</div></div>
+      <div class="stat"><div class="stat-label">Assertions</div><div class="stat-val" style="color:#15803d;">0/0</div></div>
+      <div class="stat"><div class="stat-label">Skipped Steps</div><div class="stat-val" style="color:#475569;">5</div></div>
+      <div class="stat"><div class="stat-label">Duration</div><div class="stat-val">6.19s</div></div>
+    </div>
+
+    <section class="panel">
+      <h2>Execution Summary</h2>
+      <div class="meta-grid">
+        <div class="meta-item"><span>Project:</span> Test</div>
+        <div class="meta-item"><span>Engine:</span> Playwright CLI (playwright-cli (Default Installed))</div>
+        <div class="meta-item"><span>Browser:</span> Chromium (Headless)</div>
+        <div class="meta-item"><span>Target URL:</span> https://playwright.dev/</div>
+        <div class="meta-item"><span>Started At:</span> 2026-11-26T12:58:26.943Z</div>
+        <div class="meta-item"><span>Completed At:</span> 2026-11-26T12:58:33.137Z</div>
+      </div>
+    </section>
+
+    
+
+    <h2 style="font-size:15px;margin:16px 0 10px;">Executed Steps &amp; Screenshots</h2>
+    
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 1: Open https://playwright.dev/ in Chromium (headless)</div>
+            <div class="step-time">
+              Started: 2026-11-26T12:58:26.943Z
+               · Completed: 2026-11-26T12:58:33.137Z
+              · Duration: 0ms
+            </div>
+          </div>
+          <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;">Failed</span>
+        </div>
+        <div class="meta-row"><span class="meta-chip">Skill: playwright-cli (Default Installed)</span></div>
+        
+        <div class="step-detail detail-error">browserContext.newPage: Target page, context or browser has been closed</div>
+        
+        <div class="no-shot">No screenshot captured for this step.</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 2: Click the Java language option in the top navigation bar</div>
+            <div class="step-time">
+              Started: 2026-11-26T12:58:26.943Z
+              
+              · Duration: 0ms
+            </div>
+          </div>
+          <span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">Skipped</span>
+        </div>
+        <div class="meta-row"><span class="meta-chip">Skill: playwright-cli (Default Installed)</span></div>
+        
+        
+        
+        <div class="no-shot">No screenshot captured for this step.</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 3: Click the Get Started link on the Java documentation page</div>
+            <div class="step-time">
+              Started: 2026-11-26T12:58:26.943Z
+              
+              · Duration: 0ms
+            </div>
+          </div>
+          <span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">Skipped</span>
+        </div>
+        <div class="meta-row"><span class="meta-chip">Skill: playwright-cli (Default Installed)</span></div>
+        
+        
+        
+        <div class="no-shot">No screenshot captured for this step.</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 4: Verify the page URL contains the Java getting-started path</div>
+            <div class="step-time">
+              Started: 2026-11-26T12:58:26.943Z
+              
+              · Duration: 0ms
+            </div>
+          </div>
+          <span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">Skipped</span>
+        </div>
+        <div class="meta-row"><span class="meta-chip">Skill: playwright-cli (Default Installed)</span></div>
+        
+        
+        
+        <div class="no-shot">No screenshot captured for this step.</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 5: Verify the main heading mentions Java</div>
+            <div class="step-time">
+              Started: 2026-11-26T12:58:26.943Z
+              
+              · Duration: 0ms
+            </div>
+          </div>
+          <span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">Skipped</span>
+        </div>
+        <div class="meta-row"><span class="meta-chip">Skill: playwright-cli (Default Installed)</span></div>
+        
+        
+        
+        <div class="no-shot">No screenshot captured for this step.</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 6: Verify at least one Java code snippet or Java installation instruction is visible on the page</div>
+            <div class="step-time">
+              Started: 2026-11-26T12:58:26.943Z
+              
+              · Duration: 0ms
+            </div>
+          </div>
+          <span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">Skipped</span>
+        </div>
+        <div class="meta-row"><span class="meta-chip">Skill: playwright-cli (Default Installed)</span></div>
+        
+        
+        
+        <div class="no-shot">No screenshot captured for this step.</div>
+      </div>
+
+    <section class="panel error-panel">
+          <h2>Errors (1)</h2>
+          <ul><li><code>browserContext.newPage: Target page, context or browser has been closed</code></li></ul>
+        </section>
+    
+    <section class="panel">
+      <h2>Execution Logs (10)</h2>
+      <pre>[2026-11-26T12:58:26.943Z] Starting web execution &quot;Untitled Web Test&quot; (playwright-cli · Chromium · Headless · Worker #1)
+[2026-11-26T12:58:26.953Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...
+[2026-11-26T12:58:26.953Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...
+[2026-11-26T12:58:28.449Z] Stop requested by batch abort.
+[2026-11-26T12:58:33.137Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (6 steps)
+[2026-11-26T12:58:33.137Z] CLI Skill selected: playwright-cli (Default Installed)
+[2026-11-26T12:58:33.137Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed
+[2026-11-26T12:58:33.137Z] Browser error: browserContext.newPage: Target page, context or browser has been closed
+[2026-11-26T12:58:33.137Z] Execution finished with status: Stopped (6194ms)
+[2026-11-26T12:58:33.149Z] Generated HTML report (/api/reports/wrun_48a9bc40febe/html)</pre>
+    </section>
+  </div>
+</body>
+</html>

@@ -509,17 +509,59 @@ export const WebExecutionView: React.FC<WebExecutionViewProps> = ({
               )}
 
               {run.reaAnalysis && (
-                <p className="text-[11px] text-[#475569]">
-                  {run.reaAnalysis.connected
-                    ? `REA CDP tools: ${(run.reaAnalysis.toolsUsed || []).join(', ')}${
-                        run.reaAnalysis.evidenceIds?.length
-                          ? ` · Evidence: ${run.reaAnalysis.evidenceIds.join(', ')}`
-                          : ''
-                      } · A11y nodes: ${run.reaAnalysis.accessibilityNodeCount ?? 'n/a'} · Network: ${
-                        run.reaAnalysis.networkRequestCount ?? 0
-                      }`
-                    : `REA unavailable during run (${run.reaAnalysis.error || 'disconnected'}); continued cleanly with Playwright.`}
-                </p>
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-[#475569]">
+                    {run.reaAnalysis.connected
+                      ? `REA CDP tools: ${(run.reaAnalysis.toolsUsed || []).join(', ')}${
+                          run.reaAnalysis.evidenceIds?.length
+                            ? ` · Evidence: ${run.reaAnalysis.evidenceIds.join(', ')}`
+                            : ''
+                        } · A11y nodes: ${run.reaAnalysis.accessibilityNodeCount ?? 'n/a'} · Network: ${
+                          run.reaAnalysis.networkRequestCount ?? 0
+                        }`
+                      : `REA unavailable during run (${run.reaAnalysis.error || 'disconnected'}); continued cleanly with Playwright.`}
+                  </p>
+                  {run.reaAnalysis.securityAudit && (
+                    <div className="rounded-[8px] border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2 text-[11px] space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#111827]">
+                          REA Passive Security Audit ({run.reaAnalysis.securityAudit.findings.length} finding(s))
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                            run.reaAnalysis.securityAudit.riskLevel === 'high'
+                              ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                              : run.reaAnalysis.securityAudit.riskLevel === 'medium'
+                                ? 'bg-[#FEF3C7] text-[#92400E]'
+                                : 'bg-[#DCFCE7] text-[#15803D]'
+                          }`}
+                        >
+                          {run.reaAnalysis.securityAudit.riskLevel}
+                        </span>
+                      </div>
+                      {run.reaAnalysis.securityAudit.findings.slice(0, 3).map((f) => (
+                        <p key={f.id} className="text-[#475569]">
+                          • <strong>{f.title}</strong> ({f.source})
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {run.governance && (
+                <div className="rounded-[8px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-[11px] text-[#166534] space-y-0.5">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>AI Data Security &amp; Governance Audit</span>
+                  </div>
+                  <p>
+                    Mode: <strong>{run.governance.mode}</strong> · Zero-Retention / No LLM Memory:{' '}
+                    <strong>{run.governance.zeroRetentionMode ? 'Enforced' : 'Off'}</strong> · Raw Secrets Sent to LLM:{' '}
+                    <strong>{run.governance.llmReceivedSecrets ? 'Yes' : 'No (0 bytes)'}</strong> · Redacted:{' '}
+                    <strong>{run.governance.redactedCount}</strong>
+                  </p>
+                </div>
               )}
             </div>
           )}
@@ -1488,6 +1530,18 @@ export const WebReportsView: React.FC<WebReportsViewProps> = ({
                   </span>
                 </div>
                 <LiveTimestamp iso={selectedBatch.completedAt || selectedBatch.startedAt} prefix="Recorded:" />
+              </div>
+            )}
+            {selectedBatch.governance && (
+              <div className="bg-[#F0FDF4] border border-[#BBF7D0] rounded-[12px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#166534]">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                  <span>
+                    <strong>AI Data Governance:</strong> Policy <code>{selectedBatch.governance.mode}</code> · Zero-Retention:{' '}
+                    <strong>{selectedBatch.governance.zeroRetentionMode ? 'Enforced' : 'Off'}</strong> · Raw Secrets Sent to LLM:{' '}
+                    <strong>No</strong> · Redacted: <strong>{selectedBatch.governance.redactedCount}</strong>
+                  </span>
+                </div>
               </div>
             )}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

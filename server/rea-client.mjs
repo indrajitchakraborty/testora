@@ -116,8 +116,11 @@ class ReaMcpClient {
     this.stdoutBuffer = '';
     this.stderrText = '';
     this.initPromise = null;
+    this.warmupPromise = null;
+    this.warmedUp = false;
     this.ready = false;
     this.entrypoint = null;
+    this.serverInfo = null;
   }
 
   async ensureConnected(timeoutMs = 20000) {
@@ -162,6 +165,9 @@ class ReaMcpClient {
     this.stdoutBuffer = '';
     this.stderrText = '';
     this.ready = false;
+    this.warmedUp = false;
+    this.warmupPromise = null;
+    this.serverInfo = null;
 
     child.stderr.on('data', (chunk) => {
       this.stderrText += chunk.toString('utf8');
@@ -196,13 +202,15 @@ class ReaMcpClient {
 
     child.on('exit', (code) => {
       this.ready = false;
+      this.warmedUp = false;
+      this.warmupPromise = null;
       for (const [, entry] of this.pending) {
         entry.reject(new Error(this.stderrText.trim() || `REA MCP exited with code ${code}.`));
       }
       this.pending.clear();
     });
 
-    await this.rpc(
+    const initResult = await this.rpc(
       'initialize',
       {
         protocolVersion: '2024-11-05',
@@ -211,8 +219,25 @@ class ReaMcpClient {
       },
       timeoutMs
     );
+    this.serverInfo = initResult?.serverInfo || null;
     this.notify('notifications/initialized', {});
     this.ready = true;
+  }
+
+  async ensureWarmedUp(timeoutMs = 50000) {
+    await this.ensureConnected(Math.min(timeoutMs, 25000));
+    if (this.warmedUp) return;
+    if (!this.warmupPromise) {
+      this.warmupPromise = this.callTool('search_guidance', { query: 'web', limit: 1 }, timeoutMs)
+        .then(() => {
+          this.warmedUp = true;
+        })
+        .catch((err) => {
+          this.warmupPromise = null;
+          throw err;
+        });
+    }
+    await this.warmupPromise;
   }
 
   notify(method, params = {}) {
@@ -283,6 +308,8 @@ class ReaMcpClient {
 
   async close() {
     this.ready = false;
+    this.warmedUp = false;
+    this.warmupPromise = null;
     if (this.child) {
       await killProcessTree(this.child).catch(() => {});
       this.child = null;
@@ -340,41 +367,48 @@ export async function getReaStatus({ forceRefresh = false } = {}) {
     }
 
     try {
-      const [sessionRes, doctorRes] = await Promise.all([
-        sharedReaClient.callTool('binary_session', {}, 20000),
-        runReaDoctor({ client: 'antigravity', timeoutMs: 15000 }).catch((err) => ({
+      await sharedReaClient.ensureConnected(25000);
+      const [toolsListRes, doctorRes] = await Promise.all([
+        sharedReaClient.rpc('tools/list', {}, 15000),
+        runReaDoctor({ client: 'antigravity', timeoutMs: 20000 }).catch((err) => ({
           ok: false,
           error: err?.message || 'Doctor failed',
         })),
       ]);
 
-      const result = sessionRes?.result || sessionRes || {};
-      const identity = result.server_identity || {};
-      const groups = result.tool_availability?.groups || [];
-      const availableNames = new Set();
-      for (const g of groups) {
-        if (g.available && Array.isArray(g.names)) {
-          for (const n of g.names) availableNames.add(n);
-        }
-      }
+      // Pre-warm REA's deferred runtime in background so first web inspection runs fast
+      void sharedReaClient.ensureWarmedUp(55000).catch(() => {});
+
+      const listedTools = Array.isArray(toolsListRes?.tools) ? toolsListRes.tools : [];
+      const availableNames = new Set(listedTools.map((t) => t?.name).filter(Boolean));
       const availableWebTools = REA_EXPECTED_TOOLS.filter((name) => availableNames.has(name));
       const registrations = (doctorRes.ok ? doctorRes.report?.identity?.registrations : []) || [];
+      let pkgMeta = null;
+      try {
+        const scriptPath = entrypoint.args[0] || '';
+        if (scriptPath) {
+          const pkgRaw = await fs.readFile(path.resolve(path.dirname(scriptPath), '..', 'package.json'), 'utf8');
+          pkgMeta = JSON.parse(pkgRaw);
+        }
+      } catch {
+        pkgMeta = null;
+      }
 
       const status = {
         connected: true,
         installed: true,
-        packageName: identity.package?.name || 'rea-agents',
-        version: identity.package?.version || identity.server?.version || 'unknown',
-        skillVersion: identity.skill?.expected_version || doctorRes.report?.identity?.skill?.installed_version || null,
-        totalTools: identity.catalog?.counts?.mcp_tools || availableNames.size,
-        totalCliCommands: identity.catalog?.counts?.cli_commands || 0,
+        packageName: pkgMeta?.name || sharedReaClient.serverInfo?.name || 'rea-agents',
+        version: sharedReaClient.serverInfo?.version || pkgMeta?.version || 'unknown',
+        skillVersion: doctorRes.report?.identity?.skill?.installed_version || null,
+        totalTools: listedTools.length || availableNames.size,
+        totalCliCommands: 0,
         availableWebTools,
         registrations: registrations
           .filter((r) => ['antigravity', 'claude_code', 'gemini_cli', 'codex', 'copilot_cli'].includes(r.client))
           .map((r) => ({ client: r.client, state: r.state, configPath: r.config_path })),
         doctorHealthy: Boolean(doctorRes.ok && doctorRes.report?.healthy),
         entrypointSource: entrypoint.source,
-        commandPath: identity.server?.command_path || entrypoint.args[0] || entrypoint.command,
+        commandPath: entrypoint.args[0] || entrypoint.command,
         error: null,
         checkedAt,
       };
@@ -424,10 +458,12 @@ export async function inspectCdpTargetWithRea({ cdpEndpoint, targetUrl, logs = [
     const parsedUrl = new URL(targetUrl);
     const origin = parsedUrl.origin;
 
+    await sharedReaClient.ensureWarmedUp(50000).catch(() => {});
+
     const listResp = await sharedReaClient.callTool(
       'list_browser_targets',
       { cdp_endpoint: cdpEndpoint, discovery_timeout_ms: 8000 },
-      12000
+      25000
     );
     toolsUsed.push('list_browser_targets');
     if (listResp?.evidence_id) evidenceIds.push(listResp.evidence_id);
@@ -460,7 +496,10 @@ export async function inspectCdpTargetWithRea({ cdpEndpoint, targetUrl, logs = [
           allowed_origins: [origin],
           include_accessibility_text: true,
           include_console_text: true,
-          observation_ms: 250,
+          include_storage_keys: true,
+          include_storage_fingerprints: true,
+          include_json_body_shapes: true,
+          observation_ms: 300,
           command_timeout_ms: 15000,
         },
         20000
@@ -524,6 +563,22 @@ export async function inspectCdpTargetWithRea({ cdpEndpoint, targetUrl, logs = [
       const domUrls = Array.isArray(nr.metadata?.dom_urls)
         ? nr.metadata.dom_urls.slice(0, 20).map((d) => `${d.attribute || 'url'}: ${d.url}`)
         : [];
+      const storageRaw = nr.storage || nr.storage_inventory || {};
+      const storageKeys = [];
+      if (Array.isArray(storageRaw.keys)) {
+        for (const k of storageRaw.keys.slice(0, 30)) {
+          storageKeys.push(typeof k === 'string' ? k : `${k.area || k.storage || 'storage'}:${k.key || k.name || ''}`);
+        }
+      } else {
+        for (const area of ['local_storage', 'session_storage', 'localStorage', 'sessionStorage', 'cookies']) {
+          const items = storageRaw[area];
+          if (Array.isArray(items)) {
+            for (const k of items.slice(0, 15)) {
+              storageKeys.push(`${area}:${typeof k === 'string' ? k : k.key || k.name || ''}`);
+            }
+          }
+        }
+      }
 
       pageInspection = {
         evidenceId: v.evidence_id || null,
@@ -535,6 +590,7 @@ export async function inspectCdpTargetWithRea({ cdpEndpoint, targetUrl, logs = [
         accessibilityNodeCount: a11y.total_nodes ?? a11y.node_count ?? rawA11yNodes.length,
         accessibilityPreview: meaningfulA11y,
         domUrls,
+        storageKeys: Array.from(new Set(storageKeys.filter(Boolean))).slice(0, 30),
         networkRequestCount: netList.length,
         networkRequests: netList.slice(0, 20).map((r) => ({
           method: r.method || 'GET',

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { createEphemeralGovernanceSession, DEFAULT_GOVERNANCE_POLICY } from './security-governance.mjs';
 
 const activeBridges = new Map();
 
@@ -13,7 +14,7 @@ function pruneExpiredBridges() {
 
 export function registerLlmBridgeSession(
   llmConfig,
-  { ttlMs = 120000, systemPromptOverride = '', userPromptOverride = '', jsonMode = false } = {}
+  { ttlMs = 120000, systemPromptOverride = '', userPromptOverride = '', jsonMode = false, zeroRetention = true } = {}
 ) {
   pruneExpiredBridges();
   const id = crypto.randomBytes(12).toString('hex');
@@ -22,6 +23,7 @@ export function registerLlmBridgeSession(
     systemPromptOverride: systemPromptOverride || '',
     userPromptOverride: userPromptOverride || '',
     jsonMode: Boolean(jsonMode),
+    zeroRetention: zeroRetention !== false,
     createdAt: Date.now(),
     expiresAt: Date.now() + ttlMs,
     calls: 0,
@@ -173,14 +175,22 @@ async function resolveBridgeReply(entry, raw, callLlmChat) {
     return { text, userPrompt };
   }
 
+  const zeroRetention = entry.zeroRetention !== false;
+  // Defense-in-depth scrub before any external upstream LLM call
+  const guardSession = createEphemeralGovernanceSession(DEFAULT_GOVERNANCE_POLICY, []);
+  const safeSystemPrompt = guardSession.sanitizeForLlm(systemPrompt);
+  const safeUserPrompt = guardSession.sanitizeForLlm(userPrompt);
+  guardSession.destroy();
+
   const remainingMs = Math.max(45000, Math.min(entry.expiresAt - Date.now(), 95000));
   const pending = callLlmChat({
     llmConfig: entry.llmConfig,
-    systemPrompt,
-    userPrompt,
+    systemPrompt: safeSystemPrompt,
+    userPrompt: safeUserPrompt,
     temperature: raw.temperature,
     timeoutMs: remainingMs,
     jsonMode,
+    zeroRetention,
   });
 
   if (canReuseOverride) {

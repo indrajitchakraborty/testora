@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { resolveBrowserExecutable } from './playwright-env.mjs';
 import { inspectCdpTargetWithRea } from './rea-client.mjs';
 import { saveStepScreenshotFile } from './report-generator.mjs';
+import { createEphemeralGovernanceSession, scanPromptForSensitivePreview } from './security-governance.mjs';
 
 function allocateFreePort() {
   return new Promise((resolve, reject) => {
@@ -181,6 +182,146 @@ function detectObservedCapabilities(dom) {
   };
 }
 
+export function buildReaSecurityAudit({
+  finalUrl,
+  dom,
+  reaAnalysis,
+  consoleErrors = [],
+  pageErrors = [],
+}) {
+  const findings = [];
+  let parsed = null;
+  try {
+    parsed = new URL(finalUrl);
+  } catch {
+    parsed = null;
+  }
+
+  const isLocalHost = parsed && ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname);
+  const inputs = Array.isArray(dom?.inputs) ? dom.inputs : [];
+  const forms = Array.isArray(dom?.forms) ? dom.forms : [];
+  const passwordInputs = inputs.filter((i) => i.type === 'password');
+  const sensitiveInputs = inputs.filter((i) =>
+    /password|passcode|pin|secret|token|api[\s_-]?key|auth|card|cvv|ssn|credit/i.test(
+      `${i.type} ${i.name} ${i.id} ${i.label} ${i.placeholder}`
+    )
+  );
+
+  if (parsed && parsed.protocol === 'http:' && !isLocalHost && (passwordInputs.length > 0 || sensitiveInputs.length > 0)) {
+    findings.push({
+      id: 'sec-http-creds',
+      severity: 'high',
+      category: 'Transport Security',
+      source: 'Transport',
+      title: 'Sensitive input form served over unencrypted HTTP',
+      detail: `Detected ${passwordInputs.length} password and ${sensitiveInputs.length} sensitive field(s) on ${parsed.origin} without HTTPS.`,
+      recommendation: 'Serve authentication/sensitive forms exclusively over HTTPS and avoid using real production credentials during testing.',
+    });
+  }
+
+  if (passwordInputs.length > 0 && forms.some((f) => String(f.method || '').toUpperCase() === 'GET')) {
+    findings.push({
+      id: 'sec-get-credential-form',
+      severity: 'high',
+      category: 'Form Security',
+      source: 'DOM',
+      title: 'Credential/password form uses HTTP GET method',
+      detail: 'Detected a form using method=GET alongside password input(s), which can expose credentials in browser history, URLs, and server logs.',
+      recommendation: 'Use POST over HTTPS for credential submission and never pass secrets in query parameters.',
+    });
+  }
+
+  if (sensitiveInputs.length > 0) {
+    const labels = sensitiveInputs
+      .slice(0, 5)
+      .map((i) => i.label || i.name || i.id || i.type)
+      .filter(Boolean);
+    findings.push({
+      id: 'sec-sensitive-fields',
+      severity: 'info',
+      category: 'Credential Fields',
+      source: 'DOM',
+      title: `${sensitiveInputs.length} sensitive/credential input field(s) detected`,
+      detail: `Observed fields: ${labels.join(', ') || 'password/credential inputs'}. Governance will tokenize any values before LLM planning and mask logs/reports.`,
+      recommendation: 'Store test credentials in the Governance Credential Vault ({{VAULT_*}}) or rely on strict redaction.',
+    });
+  }
+
+  // Check REA observed network requests, DOM URLs, bundle endpoints, console/page errors, and page text for exposed secrets
+  const reaNetUrls = (reaAnalysis?.pageInspection?.networkRequests || []).map((r) => r?.url || '').filter(Boolean);
+  const reaDomUrls = (reaAnalysis?.pageInspection?.domUrls || []).filter(Boolean);
+  const reaBundleEps = (reaAnalysis?.bundleAnalysis?.endpointCandidates || []).filter(Boolean);
+  const probeBlob = [
+    finalUrl,
+    ...reaNetUrls,
+    ...reaDomUrls,
+    ...reaBundleEps,
+    ...consoleErrors,
+    ...pageErrors,
+    dom?.bodyTextExcerpt || '',
+  ].join('\n');
+  const exposureScan = scanPromptForSensitivePreview(probeBlob);
+
+  const highRiskSecretCategories = new Set(['api_key', 'private_key', 'jwt', 'bearer_token', 'url_secret', 'password']);
+  const hasHighRiskExposure = exposureScan.categories.some((c) => highRiskSecretCategories.has(c));
+
+  if (exposureScan.hasSensitiveData) {
+    findings.push({
+      id: 'sec-rea-exposed-tokens',
+      severity: hasHighRiskExposure ? 'high' : 'medium',
+      category: 'REA Exposure Scan',
+      source: 'REA',
+      title: `REA observed ${exposureScan.count} sensitive pattern(s) (${exposureScan.categories.join(', ')})`,
+      detail: 'Potential token, API key, credential, or PII pattern detected in page/network/bundle inspection. Automatically redacted before AI/LLM processing.',
+      recommendation: 'Inspect endpoint URLs and client bundles for unintended secret exposure; Testora masked these values from LLM context.',
+    });
+  }
+
+  if (parsed && parsed.protocol === 'https:') {
+    const insecureSubrequests = reaNetUrls.filter((u) => /^http:\/\/(?!localhost\b|127\.0\.0\.1\b)/i.test(u));
+    if (insecureSubrequests.length > 0) {
+      findings.push({
+        id: 'sec-rea-mixed-content',
+        severity: 'medium',
+        category: 'Mixed Content',
+        source: 'REA',
+        title: `REA observed ${insecureSubrequests.length} unencrypted HTTP request(s) on HTTPS page`,
+        detail: `Insecure HTTP endpoints observed during page load (${insecureSubrequests.slice(0, 3).join(', ')}).`,
+        recommendation: 'Upgrade all API calls and subresources to HTTPS.',
+      });
+    }
+  }
+
+  const storageKeys = reaAnalysis?.pageInspection?.storageKeys || [];
+  const authStorageKeys = storageKeys.filter((k) => /token|auth|session|jwt|key|secret|user/i.test(String(k)));
+  if (authStorageKeys.length > 0) {
+    findings.push({
+      id: 'sec-rea-storage-keys',
+      severity: 'info',
+      category: 'Browser Storage Inventory',
+      source: 'REA',
+      title: `REA detected ${authStorageKeys.length} auth/session storage key(s)`,
+      detail: `Keys: ${authStorageKeys.slice(0, 6).join(', ')} (values excluded by REA).`,
+      recommendation: 'Ensure session/auth tokens are cleared or isolated between test runs.',
+    });
+  }
+
+  const hasHigh = findings.some((f) => f.severity === 'high');
+  const hasMedium = findings.some((f) => f.severity === 'medium');
+  const riskLevel = hasHigh ? 'high' : hasMedium ? 'medium' : findings.length > 0 ? 'low' : 'clean';
+
+  return {
+    riskLevel,
+    findings,
+    sensitiveFieldsDetected: sensitiveInputs.length,
+    passwordInputsCount: passwordInputs.length,
+    exposedSecretsCount: exposureScan.count,
+    storageKeysCount: storageKeys.length,
+    redactedForLlm: true,
+    auditedAt: new Date().toISOString(),
+  };
+}
+
 /**
  * Inspects a live website using Playwright (real Chromium DOM, UI controls, console, screenshot)
  * paired with REA's passive CDP web-inspection tools (`list_browser_targets`, `inspect_web_page`,
@@ -190,6 +331,7 @@ export async function inspectWebsiteWithPlaywrightAndRea({
   url,
   timeoutMs = 22000,
   includeRea = true,
+  includeSecurityAudit = true,
   logs = [],
 }) {
   const startedAtPerf = performance.now();
@@ -297,13 +439,20 @@ export async function inspectWebsiteWithPlaywrightAndRea({
       : null;
 
     const capabilities = detectObservedCapabilities(dom);
+    const securityAudit = includeSecurityAudit
+      ? buildReaSecurityAudit({
+          finalUrl,
+          dom,
+          reaAnalysis,
+          consoleErrors: consoleErrors.slice(0, 20),
+          pageErrors: pageErrors.slice(0, 20),
+        })
+      : null;
     const reachable = statusCode < 400 || Boolean(dom?.headings?.length || dom?.inputs?.length || dom?.buttons?.length);
 
-    logs.push(
-      `[${new Date().toISOString()}] Website inspection completed: ${finalUrl} (HTTP ${statusCode}, inputs=${dom.inputs.length}, buttons=${dom.buttons.length}, links=${dom.links.length}, rea=${reaAnalysis?.connected ? 'connected' : 'unavailable'})`
-    );
-
-    return {
+    // Always sanitize raw inspection output so exposed secrets in DOM/URLs/network never leak into stored state or AI prompts
+    const sanitizer = createEphemeralGovernanceSession();
+    const safeInspection = sanitizer.sanitizeInspectionForLlm({
       reachable,
       requestedUrl: normalizedUrl,
       finalUrl,
@@ -312,12 +461,20 @@ export async function inspectWebsiteWithPlaywrightAndRea({
       durationMs: Math.round(performance.now() - startedAtPerf),
       dom,
       capabilities,
+      securityAudit,
       consoleErrors: consoleErrors.slice(0, 20),
       pageErrors: pageErrors.slice(0, 20),
       screenshotUrl,
       reaAnalysis,
-      error: statusCode >= 400 ? `Website returned HTTP ${statusCode} (${finalUrl}).` : null,
-    };
+      error: statusCode >= 400 ? `Website returned HTTP ${statusCode} (${sanitizer.maskTextForStorage(finalUrl)}).` : null,
+    });
+    sanitizer.destroy();
+
+    logs.push(
+      `[${new Date().toISOString()}] Website inspection completed: ${safeInspection.finalUrl} (HTTP ${statusCode}, inputs=${dom.inputs.length}, buttons=${dom.buttons.length}, links=${dom.links.length}, rea=${reaAnalysis?.connected ? 'connected' : 'unavailable'}, securityRisk=${securityAudit?.riskLevel || 'disabled'})`
+    );
+
+    return safeInspection;
   } catch (err) {
     const message = err?.message || `Failed to inspect ${normalizedUrl}`;
     logs.push(`[${new Date().toISOString()}] Website inspection error: ${message}`);
@@ -342,8 +499,10 @@ export async function inspectWebsiteWithPlaywrightAndRea({
   }
 }
 
-export function formatInspectionForPrompt(inspection) {
-  if (!inspection?.dom) return 'No DOM inspection data available.';
+export function formatInspectionForPrompt(rawInspection, governanceSession = null) {
+  if (!rawInspection?.dom) return 'No DOM inspection data available.';
+  const tempSession = governanceSession || createEphemeralGovernanceSession();
+  const inspection = tempSession.sanitizeInspectionForLlm(rawInspection);
   const { dom, reaAnalysis } = inspection;
 
   const lines = [
@@ -455,5 +614,7 @@ export function formatInspectionForPrompt(inspection) {
     lines.push(`Visible Page Copy Excerpt:\n${dom.bodyTextExcerpt.slice(0, 800)}`);
   }
 
-  return lines.join('\n\n');
+  const formatted = tempSession.sanitizeForLlm(lines.join('\n\n'));
+  if (!governanceSession) tempSession.destroy();
+  return formatted;
 }

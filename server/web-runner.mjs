@@ -4,6 +4,7 @@ import { resolveBrowserExecutable } from './playwright-env.mjs';
 import { saveStepScreenshotFile } from './report-generator.mjs';
 import { runAiCliAgent } from './ai-agents.mjs';
 import { buildAssertionLabel, matchAssertionValue } from './assertion-utils.mjs';
+import { ZERO_RETENTION_SYSTEM_DIRECTIVE } from './security-governance.mjs';
 
 const ACTION_VERB_PATTERN =
   '(?:open|visit|navigate|go\\s+to|go\\s+back|reload|refresh|search|serch|find|look\\s+up|enter|type|slowly\\s+type|fill|input|write|clear|click|double[-\\s]?click|right[-\\s]?click|tap|press|hit|select|choose|check|uncheck|toggle|hover|scroll|drag|accept|dismiss|resize|wait|verify|assert|check|expect|confirm|ensure)';
@@ -118,20 +119,46 @@ export function parseWebStepsDeterministic(instructions, baseUrl) {
     }
 
     // Fill / Type
-    if (/^(enter|type|fill|input|write)\b/i.test(lower)) {
-      let value = quoted[0] || '';
-      let target = quoted[1] || '';
-      if (!value) {
-        const m = line.match(
-          /(?:enter|type|fill|input|write)\s+(?:the\s+)?([^\s]+)(?:\s+(?:in|into|to|on)\s+(.+))?$/i
-        );
-        if (m) {
-          value = m[1];
-          target = target || m[2] || '';
+    if (/^(enter|type|fill|input|write|set)\b/i.test(lower)) {
+      let value = '';
+      let target = '';
+      // Pattern A: Fill/Set "<target>" with/to/as "<value>"
+      const fillWithQuoted = line.match(
+        /^(?:fill|set|input|enter|type|write)\s+(?:in\s+|into\s+)?(?:the\s+)?["']([^"']+)["']\s+(?:with|as|to|=)\s+["']([^"']*)["']/i
+      );
+      // Pattern B: Enter/Type "<value>" into/in "<target>"
+      const typeIntoQuoted = line.match(
+        /^(?:enter|type|fill|input|write)\s+["']([^"']*)["']\s+(?:in|into|for|on)\s+(?:the\s+)?["']([^"']+)["']/i
+      );
+      // Pattern C: Fill/Set <unquoted target> with "<value>"
+      const fillUnquotedWith = line.match(
+        /^(?:fill|set|enter|type|input|write)\s+(?:the\s+)?([a-zA-Z0-9_.\s-]{2,40}?)\s+(?:with|as|to|=)\s+(?:["']([^"']*)["']|(\S+))$/i
+      );
+
+      if (fillWithQuoted) {
+        target = fillWithQuoted[1];
+        value = fillWithQuoted[2];
+      } else if (typeIntoQuoted) {
+        value = typeIntoQuoted[1];
+        target = typeIntoQuoted[2];
+      } else if (fillUnquotedWith) {
+        target = fillUnquotedWith[1].trim();
+        value = fillUnquotedWith[2] ?? fillUnquotedWith[3] ?? '';
+      } else {
+        value = quoted[0] || '';
+        target = quoted[1] || '';
+        if (!value) {
+          const m = line.match(
+            /(?:enter|type|fill|input|write|set)\s+(?:the\s+)?([^\s]+)(?:\s+(?:in|into|to|on)\s+(.+))?$/i
+          );
+          if (m) {
+            value = m[1];
+            target = target || m[2] || '';
+          }
+        } else if (!target) {
+          const m = line.match(/(?:in|into|for|on)\s+(?:the\s+)?(.+)$/i);
+          if (m) target = m[1].replace(/["']/g, '').trim();
         }
-      } else if (!target) {
-        const m = line.match(/(?:in|into|for|on)\s+(?:the\s+)?(.+)$/i);
-        if (m) target = m[1].replace(/["']/g, '').trim();
       }
       return {
         stepNumber,
@@ -399,17 +426,68 @@ export async function planWebSteps({
   mcpTools = [],
   aiAgentId = 'builtin-llm',
   inspectionContext = '',
+  governanceSession = null,
+  governancePolicy = null,
   isLlmReady,
   callLlmChat,
   extractJsonArray,
 }) {
-  const deterministic = parseWebStepsDeterministic(instructions, baseUrl);
-  if (!instructions?.trim()) {
+  const safeInstructionsForAi = governanceSession
+    ? governanceSession.sanitizeForLlm(instructions || '')
+    : instructions || '';
+  const safeBaseUrlForAi = governanceSession
+    ? governanceSession.sanitizeForLlm(baseUrl || '')
+    : baseUrl || '';
+  const safeInspectionForAi = governanceSession
+    ? governanceSession.sanitizeForLlm(inspectionContext || '')
+    : inspectionContext || '';
+
+  const finalizePlanResult = (rawSteps, meta = {}) => {
+    const normalized = normalizePlannedSteps(rawSteps, safeBaseUrlForAi);
+    const runtimeSteps = governanceSession
+      ? normalized.map((s) => governanceSession.rehydrateStepForRuntime(s))
+      : normalized.map((s) => ({ ...s }));
+    const displaySteps = governanceSession
+      ? normalized.map((s) => governanceSession.maskStepForDisplay(s))
+      : normalized;
     return {
-      steps: deterministic,
-      planner: 'deterministic',
-      understanding: `Navigates directly to ${baseUrl} and verifies availability.`,
+      ...meta,
+      steps: displaySteps,
+      runtimeSteps,
     };
+  };
+
+  const deterministic = parseWebStepsDeterministic(safeInstructionsForAi, safeBaseUrlForAi);
+  if (!instructions?.trim()) {
+    return finalizePlanResult(deterministic, {
+      planner: 'deterministic',
+      understanding: `Navigates directly to ${safeBaseUrlForAi} and verifies availability.`,
+    });
+  }
+
+  const govDecision = governanceSession?.evaluateDecision?.();
+  if (govDecision && !govDecision.allowed) {
+    const err = new Error(govDecision.error || 'Blocked by Data Governance Policy.');
+    err.code = govDecision.code || 'GOVERNANCE_BLOCKED';
+    throw err;
+  }
+
+  const summarizePlan = (steps, sourceLabel) => {
+    const safeSteps = governanceSession ? steps.map((s) => governanceSession.maskStepForDisplay(s)) : steps;
+    return `Planned ${safeSteps.length} browser action(s) via ${sourceLabel}${
+      safeInspectionForAi ? ' (grounded with Playwright DOM + REA evidence)' : ''
+    }: ${safeSteps
+      .slice(0, 5)
+      .map((s) => s.action)
+      .join(' -> ')}${safeSteps.length > 5 ? ` (+${safeSteps.length - 5} more)` : ''}`;
+  };
+
+  if (govDecision?.forceLocalDeterministic) {
+    return finalizePlanResult(deterministic, {
+      planner: 'deterministic',
+      localFallbackUsed: true,
+      understanding: summarizePlan(deterministic, 'Local-Only Governed Parser'),
+    });
   }
 
   const skillGuide =
@@ -430,15 +508,21 @@ export async function planWebSteps({
   const assertionsGuide =
     enabledAssertions.length > 0
       ? `\nSeparate Configured Assertions (already executed after steps; do not duplicate unless explicitly part of mid-flow checks):\n${enabledAssertions
-          .map((a) => `- ${a.type}${a.target ? ` on "${a.target}"` : ''}: expected "${a.expected}"`)
+          .map((a) => {
+            const safeTarget = governanceSession ? governanceSession.sanitizeForLlm(a.target || '') : a.target || '';
+            const safeExp = governanceSession ? governanceSession.sanitizeForLlm(a.expected || '') : a.expected || '';
+            return `- ${a.type}${safeTarget ? ` on "${safeTarget}"` : ''}: expected "${safeExp}"`;
+          })
           .join('\n')}`
       : '';
   const settingsGuide = `\nSaved Application Settings: Browser=${browser}, Mode=${executionMode}, StepTimeout=${timeoutMs}ms, MaxRetries=${maxRetries}`;
 
-  const inspectionGuide = inspectionContext?.trim()
-    ? `\n\nReal Inspected Website DOM & REA Evidence (use exact observed labels, placeholders, selectors, buttons, and links below — never invent unseen selectors or elements):\n${inspectionContext.trim().slice(0, 5000)}`
+  const inspectionGuide = safeInspectionForAi?.trim()
+    ? `\n\nReal Inspected Website DOM & REA Evidence (use exact observed labels, placeholders, selectors, buttons, and links below — never invent unseen selectors or elements):\n${safeInspectionForAi.trim().slice(0, 5000)}`
     : '';
-  const systemPrompt = `Convert natural-language web test instructions into a JSON array of browser actions.
+  const zeroRetention = governancePolicy?.zeroRetentionMode !== false;
+  const zeroRetentionHeader = zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : '';
+  const systemPrompt = `${zeroRetentionHeader}Convert natural-language web test instructions into a JSON array of browser actions.
 Allowed kinds:
 - {"kind":"navigate","action":"human description","url":"https://..."}
 - {"kind":"reload","action":"human description"}
@@ -467,15 +551,16 @@ Rules:
 3. For "wait", only set "target" to visible text or a real CSS selector; omit "target" for timed waits.
 4. For "verify", "text" MUST be a short exact visible substring/keyword (1–4 words), NEVER a full descriptive English sentence. Set "checkUrl": true when verifying the URL, "checkTitle": true for page title, "negate": true for absence checks, and "checkNoConsoleErrors": true when checking for zero console errors.
 5. For "verify" with "checkUrl": true, NEVER invent unquoted hyphenated URL slugs (such as "getting-started") that were not quoted in the instructions; extract an unambiguous keyword from the path/language/section (e.g. "java" or "docs").
-6. Output ONLY the raw JSON array starting with [ and ending with ]. No prose, no explanation, no markdown fences.${settingsGuide}${skillGuide}${mcpGuide}${assertionsGuide}${inspectionGuide}`;
-  const userPrompt = `Base URL: ${baseUrl}\nInstructions:\n${instructions}`;
+6. Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim inside "value" or "url" fields; never alter, expand, or guess them.
+7. Output ONLY the raw JSON array starting with [ and ending with ]. No prose, no explanation, no markdown fences.${settingsGuide}${skillGuide}${mcpGuide}${assertionsGuide}${inspectionGuide}`;
+  const userPrompt = `Base URL: ${safeBaseUrlForAi}\nInstructions:\n${safeInstructionsForAi}`;
 
   const mapParsedSteps = (parsed) =>
     parsed.map((s, idx) => ({
       stepNumber: idx + 1,
       action: s.action || `${s.kind} ${s.target || s.url || s.value || s.text || s.toolName || ''}`.trim(),
       kind: s.kind || 'verify',
-      url: s.url || baseUrl,
+      url: s.url || safeBaseUrlForAi,
       target: s.target || '',
       value: s.value || '',
       text: s.text || '',
@@ -493,21 +578,13 @@ Rules:
       expected: s.expected || '',
     }));
 
-  const summarizePlan = (steps, sourceLabel) =>
-    `Planned ${steps.length} browser action(s) via ${sourceLabel}${
-      inspectionContext ? ' (grounded with Playwright DOM + REA evidence)' : ''
-    }: ${steps
-      .slice(0, 5)
-      .map((s) => s.action)
-      .join(' -> ')}${steps.length > 5 ? ` (+${steps.length - 5} more)` : ''}`;
-
   let agentFallbackError = null;
 
   // Route selected external AI CLI agent through the application's configured LLM bridge
   if (aiAgentId && aiAgentId !== 'builtin-llm') {
     try {
       const plannerTimeout = Math.max(
-        String(instructions || '').length > 800 ? 90000 : 60000,
+        String(safeInstructionsForAi || '').length > 800 ? 90000 : 60000,
         Number(timeoutMs) || 60000
       );
       const { output, agent, bridgeCalls, llmModel, llmProvider } = await runAiCliAgent({
@@ -516,21 +593,21 @@ Rules:
         userPrompt,
         llmConfig: isLlmReady(llmConfig) ? llmConfig : null,
         jsonMode: true,
+        zeroRetention,
         timeoutMs: plannerTimeout,
       });
       const parsed = extractJsonArray(output);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const normalized = normalizePlannedSteps(mapParsedSteps(parsed), baseUrl);
-        return {
+        const mapped = mapParsedSteps(parsed);
+        return finalizePlanResult(mapped, {
           planner: 'agent',
           agentId: agent.id,
           agentName: agent.name,
           bridgeCalls,
           llmModel,
           llmProvider,
-          understanding: summarizePlan(normalized, agent.name),
-          steps: normalized,
-        };
+          understanding: summarizePlan(mapped, agent.name),
+        });
       }
       agentFallbackError = `${agent.name} did not return a valid JSON action array.`;
     } catch (err) {
@@ -547,12 +624,11 @@ Rules:
       err.code = 'LLM_NOT_CONFIGURED';
       throw err;
     }
-    return {
-      steps: deterministic,
+    return finalizePlanResult(deterministic, {
       planner: 'deterministic',
       understanding: summarizePlan(deterministic, 'deterministic parser'),
       agentFallbackError,
-    };
+    });
   }
 
   try {
@@ -561,35 +637,33 @@ Rules:
       systemPrompt,
       userPrompt,
       jsonMode: true,
+      zeroRetention,
       timeoutMs: Math.max(45000, Number(timeoutMs) || 45000),
     });
 
     const parsed = extractJsonArray(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) {
-      return {
-        steps: deterministic,
+      return finalizePlanResult(deterministic, {
         planner: 'deterministic',
         understanding: summarizePlan(deterministic, 'deterministic parser'),
         agentFallbackError,
-      };
+      });
     }
 
-    const normalized = normalizePlannedSteps(mapParsedSteps(parsed), baseUrl);
-    return {
+    const mapped = mapParsedSteps(parsed);
+    return finalizePlanResult(mapped, {
       planner: 'llm',
       llmModel: llmConfig?.model || null,
       llmProvider: llmConfig?.providerId || null,
-      understanding: summarizePlan(normalized, llmConfig?.model || 'LLM'),
-      steps: normalized,
+      understanding: summarizePlan(mapped, llmConfig?.model || 'LLM'),
       agentFallbackError,
-    };
+    });
   } catch {
-    return {
-      steps: deterministic,
+    return finalizePlanResult(deterministic, {
       planner: 'deterministic',
       understanding: summarizePlan(deterministic, 'deterministic parser'),
       agentFallbackError,
-    };
+    });
   }
 }
 
@@ -1386,6 +1460,7 @@ async function investigateAndRecoverStep({ page, step, plan, err, attempt }) {
 export async function runPlaywrightCliSession({
   execState,
   plannedSteps,
+  runtimeSteps = null,
   assertions = [],
   targetUrl,
   browser = 'Chromium',
@@ -1394,10 +1469,15 @@ export async function runPlaywrightCliSession({
   maxRetries = 2,
   selectedSkill = null,
   browserSessionPromise = null,
+  governanceSession = null,
   emitRunEvent = () => {},
   emitPreviewFrame = () => {},
 }) {
   const { run, logs } = execState;
+  const maskText = (t) => (governanceSession ? governanceSession.maskTextForStorage(t) : t);
+  const effectiveSteps = Array.isArray(runtimeSteps) && runtimeSteps.length === plannedSteps.length
+    ? runtimeSteps
+    : plannedSteps;
   const skillLabel = selectedSkill
     ? `${selectedSkill.name} (${selectedSkill.source === 'custom' ? 'User Uploaded' : 'Default Installed'})`
     : 'Built-in Playwright Runner (No skill installed)';
@@ -1448,21 +1528,23 @@ export async function runPlaywrightCliSession({
 
     const attachPageListeners = (targetPage) => {
       targetPage.on('console', (msg) => {
-        const entry = `[${msg.type()}] ${msg.text()}`;
+        const entry = maskText(`[${msg.type()}] ${msg.text()}`);
         run.console.push(entry);
         if (msg.type() === 'error') {
-          run.errors.push(`Console error: ${msg.text()}`);
+          run.errors.push(maskText(`Console error: ${msg.text()}`));
         }
       });
       targetPage.on('pageerror', (err) => {
-        run.errors.push(`Uncaught pageerror: ${err.message}`);
+        run.errors.push(maskText(`Uncaught pageerror: ${err.message}`));
       });
       targetPage.on('dialog', async (dialog) => {
         const policy = nextDialogPolicy;
         logs.push(
-          `[${new Date().toISOString()}] Browser dialog (${dialog.type()}): "${dialog.message()}" -> ${
-            policy.accept ? 'accept' : 'dismiss'
-          }`
+          maskText(
+            `[${new Date().toISOString()}] Browser dialog (${dialog.type()}): "${dialog.message()}" -> ${
+              policy.accept ? 'accept' : 'dismiss'
+            }`
+          )
         );
         try {
           if (policy.accept) {
@@ -1504,25 +1586,26 @@ export async function runPlaywrightCliSession({
       }
     };
 
-    for (let i = 0; i < plannedSteps.length; i++) {
+    for (let i = 0; i < effectiveSteps.length; i++) {
       if (execState.stopped) {
         for (let j = i; j < run.steps.length; j++) {
           run.steps[j].status = 'Skipped';
-          run.steps[j].detail = 'Stopped by user.';
+          run.steps[j].detail = 'Skipped by user.';
           run.steps[j].skillUsed = skillLabel;
         }
         break;
       }
 
       const step = run.steps[i];
-      const plan = plannedSteps[i];
+      const plan = effectiveSteps[i];
+      const displayPlan = plannedSteps[i] || plan;
       const stepStartPerf = performance.now();
       step.status = 'Running';
       step.startedAt = new Date().toISOString();
       step.skillUsed = skillLabel;
       step.attempts = 0;
-      if (plan.expected) step.expected = plan.expected;
-      logs.push(`[${step.startedAt}] Step ${step.stepNumber} START [Skill: ${skillLabel}]: ${step.action}`);
+      if (displayPlan.expected) step.expected = maskText(displayPlan.expected);
+      logs.push(maskText(`[${step.startedAt}] Step ${step.stepNumber} START [Skill: ${skillLabel}]: ${step.action}`));
       emitRunEvent(execState);
 
       const maxAttempts = 1 + Math.max(0, Math.min(Number(maxRetries) || 0, 3));
@@ -1567,7 +1650,7 @@ export async function runPlaywrightCliSession({
             });
             await page.keyboard.press('Enter');
             await waitForPageSettle(page, true, effectiveTimeout);
-            step.detail = `Searched for "${plan.value}" (${matchedBy})`;
+            step.detail = maskText(`Searched for "${displayPlan.value || plan.value}" (${matchedBy})`);
           } else if (plan.kind === 'click') {
             step.toolUsed = 'playwright-cli click';
             const matchedBy = await smartClick(page, plan.target, effectiveTimeout, {
@@ -1780,21 +1863,26 @@ export async function runPlaywrightCliSession({
 
           const pageTitle = await page.title().catch(() => '');
           const bodyPreview = await page.locator('body').innerText().catch(() => '');
-          run.targetUrl = page.url();
+          run.targetUrl = maskText(page.url());
           run.pageSnapshot = {
-            url: page.url(),
+            url: maskText(page.url()),
             statusCode: lastStatusCode || 200,
-            title: pageTitle || page.url(),
+            title: maskText(pageTitle || page.url()),
             contentType: 'text/html',
-            textPreview: bodyPreview.replace(/\s+/g, ' ').trim().slice(0, 600),
+            textPreview: maskText(bodyPreview.replace(/\s+/g, ' ').trim().slice(0, 600)),
             htmlBytes: Buffer.byteLength(bodyPreview, 'utf8'),
           };
+          if (step.detail) step.detail = maskText(step.detail);
+          if (step.actual) step.actual = maskText(step.actual);
+          if (step.expected) step.expected = maskText(step.expected);
 
           step.status = 'Passed';
           step.completedAt = new Date().toISOString();
           step.durationMs = Math.max(15, Math.round(performance.now() - stepStartPerf));
           logs.push(
-            `[${step.completedAt}] Step ${step.stepNumber} PASSED [Skill: ${skillLabel}${step.toolUsed ? ` · ${step.toolUsed}` : ''}${attempt > 1 ? ` · attempt ${attempt}` : ''}]: ${step.action}`
+            maskText(
+              `[${step.completedAt}] Step ${step.stepNumber} PASSED [Skill: ${skillLabel}${step.toolUsed ? ` · ${step.toolUsed}` : ''}${attempt > 1 ? ` · attempt ${attempt}` : ''}]: ${step.action}`
+            )
           );
           succeeded = true;
           break;
@@ -1804,13 +1892,19 @@ export async function runPlaywrightCliSession({
             ? await investigateAndRecoverStep({ page, step, plan, err, attempt }).catch(() => null)
             : null;
           if (recovery) {
+            const safeRec = {
+              ...recovery,
+              issue: maskText(recovery.issue || ''),
+              investigation: maskText(recovery.investigation || ''),
+              recoveryAction: maskText(recovery.recoveryAction || ''),
+            };
             run.recoveryHistory = run.recoveryHistory || [];
-            run.recoveryHistory.push(recovery);
+            run.recoveryHistory.push(safeRec);
             logs.push(
-              `[${recovery.timestamp}] Step ${step.stepNumber} investigation: ${recovery.investigation}`
+              `[${safeRec.timestamp}] Step ${step.stepNumber} investigation: ${safeRec.investigation}`
             );
             logs.push(
-              `[${recovery.timestamp}] Step ${step.stepNumber} recovery (${recovery.recovered ? 'RETRY' : 'NO-RECOVERY'}): ${recovery.recoveryAction}`
+              `[${safeRec.timestamp}] Step ${step.stepNumber} recovery (${safeRec.recovered ? 'RETRY' : 'NO-RECOVERY'}): ${safeRec.recoveryAction}`
             );
           }
           if (
@@ -1835,14 +1929,16 @@ export async function runPlaywrightCliSession({
         step.status = 'Failed';
         step.completedAt = new Date().toISOString();
         step.durationMs = Math.max(15, Math.round(performance.now() - stepStartPerf));
-        step.error = lastErr?.message || 'Step execution failed.';
+        step.error = maskText(lastErr?.message || 'Step execution failed.');
         step.detail = step.error;
         if (step.expected && !step.actual) {
           step.actual = step.error;
         }
         run.errors.push(`Step ${step.stepNumber}: ${step.error}`);
         logs.push(
-          `[${step.completedAt}] Step ${step.stepNumber} FAILED [Skill: ${skillLabel}${step.toolUsed ? ` · ${step.toolUsed}` : ''}]: ${step.error}`
+          maskText(
+            `[${step.completedAt}] Step ${step.stepNumber} FAILED [Skill: ${skillLabel}${step.toolUsed ? ` · ${step.toolUsed}` : ''}]: ${step.error}`
+          )
         );
         for (let j = i + 1; j < run.steps.length; j++) {
           run.steps[j].status = 'Skipped';
@@ -1864,11 +1960,11 @@ export async function runPlaywrightCliSession({
         run.assertions = enabledAssertions.map((a, idx) => ({
           id: a.id || `assert_${idx + 1}`,
           type: a.type,
-          label: buildAssertionLabel(a),
-          target: a.target || undefined,
+          label: maskText(buildAssertionLabel(a)),
+          target: a.target ? maskText(a.target) : undefined,
           attribute: a.attribute || undefined,
           operator: a.operator || undefined,
-          expected: String(a.expected || ''),
+          expected: maskText(String(a.expected || '')),
           actual: 'Skipped because a preceding test step failed',
           passed: false,
           durationMs: 0,
@@ -1876,26 +1972,44 @@ export async function runPlaywrightCliSession({
         }));
       } else {
         logs.push(`[${new Date().toISOString()}] Evaluating ${enabledAssertions.length} configured assertion(s)...`);
-        run.assertions = await evaluateWebAssertionsCli(
+        const runtimeAssertions = governanceSession
+          ? enabledAssertions.map((a) => governanceSession.rehydrateAssertionForRuntime(a))
+          : enabledAssertions;
+        const rawAssertions = await evaluateWebAssertionsCli(
           page,
-          enabledAssertions,
+          runtimeAssertions,
           run,
           effectiveTimeout,
           captureStepSnapshot
         );
+        run.assertions = rawAssertions.map((aRes, idx) => {
+          const orig = enabledAssertions[idx] || aRes;
+          return {
+            ...aRes,
+            label: maskText(buildAssertionLabel(orig)),
+            target: orig.target ? maskText(orig.target) : aRes.target ? maskText(aRes.target) : undefined,
+            expected: maskText(String(orig.expected ?? aRes.expected ?? '')),
+            actual: maskText(String(aRes.actual || '')),
+            ...(aRes.error ? { error: maskText(aRes.error) } : {}),
+          };
+        });
         for (const aRes of run.assertions) {
           logs.push(
-            `[${new Date().toISOString()}] Assertion "${aRes.label}": ${aRes.passed ? 'PASSED' : 'FAILED'} (Expected: ${aRes.expected} | Actual: ${aRes.actual})`
+            maskText(
+              `[${new Date().toISOString()}] Assertion "${aRes.label}": ${aRes.passed ? 'PASSED' : 'FAILED'} (Expected: ${aRes.expected} | Actual: ${aRes.actual})`
+            )
           );
           if (!aRes.passed) {
-            run.errors.push(`Assertion "${aRes.label}": Expected "${aRes.expected}", got "${aRes.actual}"`);
+            run.errors.push(
+              maskText(`Assertion "${aRes.label}": Expected "${aRes.expected}", got "${aRes.actual}"`)
+            );
           }
         }
         emitRunEvent(execState);
       }
     }
   } catch (err) {
-    const msg = err?.message || 'Failed to launch browser.';
+    const msg = maskText(err?.message || 'Failed to launch browser.');
     run.errors.push(msg);
     logs.push(`[${new Date().toISOString()}] Browser error: ${msg}`);
     if (run.steps.length > 0) {
@@ -1914,9 +2028,9 @@ export async function runPlaywrightCliSession({
       run.assertions = enabledAssertions.map((a, idx) => ({
         id: a.id || `assert_${idx + 1}`,
         type: a.type,
-        label: buildAssertionLabel(a),
-        target: a.target || undefined,
-        expected: String(a.expected || ''),
+        label: maskText(buildAssertionLabel(a)),
+        target: a.target ? maskText(a.target) : undefined,
+        expected: maskText(String(a.expected || '')),
         actual: msg,
         passed: false,
         durationMs: 0,

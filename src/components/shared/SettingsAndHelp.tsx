@@ -4,6 +4,8 @@ import {
   AppPreferences,
   BrowserType,
   ExecutionMode,
+  GovernanceCredential,
+  GovernancePolicy,
   LlmConfig,
   TestingApproach,
 } from '../../types';
@@ -11,10 +13,22 @@ import { Button } from '../ui/Button';
 import { useConfirm } from '../ui/InteractionFeedbackProvider';
 import { FormField, inputClass, selectClass } from '../ui/FormControls';
 import { LlmProviderPanel } from './LlmProviderPanel';
+import { GovernancePanel } from './GovernancePanel';
+import { DEFAULT_CLIENT_GOVERNANCE_POLICY } from '../../utils/governance';
 
 interface SettingsViewProps {
   llmConfig: LlmConfig;
   onUpdateLlm: (next: LlmConfig) => void;
+  governancePolicy?: GovernancePolicy;
+  credentialVault?: GovernanceCredential[];
+  onUpdateGovernancePolicy?: (next: GovernancePolicy) => void;
+  onSaveVaultEntry?: (entry: {
+    name: string;
+    category: GovernanceCredential['category'];
+    value: string;
+    description?: string;
+  }) => Promise<GovernanceCredential | null>;
+  onDeleteVaultEntry?: (id: string) => Promise<void>;
   preferences: AppPreferences;
   onUpdate: (next: AppPreferences) => void;
   onNotify: (title: string, variant: 'info' | 'success' | 'error' | 'warning', desc?: string) => void;
@@ -24,6 +38,11 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   llmConfig,
   onUpdateLlm,
+  governancePolicy = DEFAULT_CLIENT_GOVERNANCE_POLICY,
+  credentialVault = [],
+  onUpdateGovernancePolicy,
+  onSaveVaultEntry,
+  onDeleteVaultEntry,
   preferences,
   onUpdate,
   onNotify,
@@ -35,11 +54,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div>
         <h1 className="text-xl font-semibold text-[#111827]">Settings & Preferences</h1>
         <p className="text-[13px] text-[#64748B] mt-1">
-          Configure your AI model provider and default execution preferences across Testora.
+          Configure your AI model provider, data security governance, and default execution preferences across Testora.
         </p>
       </div>
 
       <LlmProviderPanel config={llmConfig} onSave={onUpdateLlm} onNotify={onNotify} />
+
+      {onUpdateGovernancePolicy && onSaveVaultEntry && onDeleteVaultEntry && (
+        <GovernancePanel
+          policy={governancePolicy}
+          vault={credentialVault}
+          onUpdatePolicy={onUpdateGovernancePolicy}
+          onSaveVaultEntry={onSaveVaultEntry}
+          onDeleteVaultEntry={onDeleteVaultEntry}
+        />
+      )}
 
       <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-5 space-y-4">
         <h2 className="text-sm font-semibold text-[#111827]">Execution Defaults</h2>

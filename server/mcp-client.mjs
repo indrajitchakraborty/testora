@@ -449,17 +449,24 @@ export async function runPlaywrightMcpSession({
   execState,
   mcpServer,
   plannedSteps,
+  runtimeSteps = null,
   assertions = [],
   targetUrl,
   browser = 'Chromium',
   executionMode = 'Headless',
   timeoutMs = 30000,
   maxRetries = 2,
+  governanceSession = null,
   emitRunEvent = () => {},
   emitPreviewFrame = () => {},
 }) {
   await ensureDataDirs();
   const { run, logs } = execState;
+  const maskText = (t) => (governanceSession ? governanceSession.maskTextForStorage(t) : t);
+  const effectiveSteps =
+    Array.isArray(runtimeSteps) && runtimeSteps.length === plannedSteps.length
+      ? runtimeSteps
+      : plannedSteps;
   run.assertions = run.assertions || [];
   const { args: effectiveArgs, tempProfileDir } = buildEffectiveMcpArgs(
     mcpServer.command,
@@ -598,7 +605,7 @@ export async function runPlaywrightMcpSession({
       throw new Error(`Could not locate element matching "${clean}" in MCP accessibility snapshot.`);
     };
 
-    for (let i = 0; i < plannedSteps.length; i++) {
+    for (let i = 0; i < effectiveSteps.length; i++) {
       if (execState.stopped) {
         for (let j = i; j < run.steps.length; j++) {
           run.steps[j].status = 'Skipped';
@@ -608,12 +615,13 @@ export async function runPlaywrightMcpSession({
       }
 
       const step = run.steps[i];
-      const plan = plannedSteps[i];
+      const plan = effectiveSteps[i];
+      const displayPlan = plannedSteps[i] || plan;
       const stepStartPerf = performance.now();
       step.status = 'Running';
       step.startedAt = new Date().toISOString();
       step.attempts = 0;
-      if (plan.expected) step.expected = plan.expected;
+      if (displayPlan.expected) step.expected = maskText(displayPlan.expected);
       emitRunEvent(execState);
 
       let lastErr = null;
@@ -632,16 +640,16 @@ export async function runPlaywrightMcpSession({
             const dest = plan.url || targetUrl;
             const res = await callTool(tNavigate, { url: dest }, timeoutMs);
             const meta = parseSnapshotMeta(extractMcpText(res));
-            run.targetUrl = meta.url || dest;
+            run.targetUrl = maskText(meta.url || dest);
             run.pageSnapshot = {
               url: run.targetUrl,
               statusCode: 200,
-              title: meta.title || run.targetUrl,
+              title: maskText(meta.title || run.targetUrl),
               contentType: 'text/html',
-              textPreview: extractMcpText(res).slice(0, 600),
+              textPreview: maskText(extractMcpText(res).slice(0, 600)),
               htmlBytes: Buffer.byteLength(extractMcpText(res), 'utf8'),
             };
-            step.detail = `Navigated via ${tNavigate.name} to ${run.targetUrl}${meta.title ? ` — "${meta.title}"` : ''}`;
+            step.detail = maskText(`Navigated via ${tNavigate.name} to ${run.targetUrl}${meta.title ? ` — "${meta.title}"` : ''}`);
           } else if (plan.kind === 'reload') {
             if (tEval) {
               usedTools.add(tEval.name);
@@ -676,7 +684,7 @@ export async function runPlaywrightMcpSession({
               usedTools.add(tPress.name);
               await callTool(tPress, { key: 'Enter' }, timeoutMs);
             }
-            step.detail = `Searched for "${plan.value}" via ${[...usedTools].join(' -> ')}`;
+            step.detail = maskText(`Searched for "${displayPlan.value || plan.value}" via ${[...usedTools].join(' -> ')}`);
           } else if (plan.kind === 'click' || plan.kind === 'dblclick' || plan.kind === 'right_click' || plan.kind === 'check' || plan.kind === 'uncheck') {
             if (!tClick) throw new Error('Connected MCP server does not expose a click tool.');
             const resolved = await resolveMcpTarget(plan.target, 'click', usedTools);
@@ -890,6 +898,17 @@ export async function runPlaywrightMcpSession({
           }
 
           step.toolUsed = [...usedTools].join(' -> ');
+          if (step.detail) step.detail = maskText(step.detail);
+          if (step.actual) step.actual = maskText(step.actual);
+          if (step.expected) step.expected = maskText(step.expected);
+          if (run.pageSnapshot) {
+            run.pageSnapshot = {
+              ...run.pageSnapshot,
+              url: maskText(run.pageSnapshot.url || ''),
+              textPreview: maskText(run.pageSnapshot.textPreview || ''),
+            };
+          }
+          run.targetUrl = maskText(run.targetUrl || '');
           const shot = await captureStepScreenshot(step.stepNumber);
           if (shot) {
             step.screenshotDataUrl = shot.dataUrl;
@@ -900,7 +919,9 @@ export async function runPlaywrightMcpSession({
           step.completedAt = new Date().toISOString();
           step.durationMs = Math.max(10, Math.round(performance.now() - stepStartPerf));
           logs.push(
-            `[${step.completedAt}] Step ${step.stepNumber} PASSED (${step.toolUsed || 'MCP'}${attempt > 1 ? `, attempt ${attempt}` : ''}): ${step.action}`
+            maskText(
+              `[${step.completedAt}] Step ${step.stepNumber} PASSED (${step.toolUsed || 'MCP'}${attempt > 1 ? `, attempt ${attempt}` : ''}): ${step.action}`
+            )
           );
           succeeded = true;
           break;
@@ -912,8 +933,8 @@ export async function runPlaywrightMcpSession({
           const recEntry = {
             stepNumber: step.stepNumber,
             attempt,
-            issue: String(err?.message || 'MCP step failed').slice(0, 300),
-            investigation: `Playwright MCP tool error (${step.toolUsed || 'mcp'}) on ${run.targetUrl}`,
+            issue: maskText(String(err?.message || 'MCP step failed').slice(0, 300)),
+            investigation: maskText(`Playwright MCP tool error (${step.toolUsed || 'mcp'}) on ${run.targetUrl}`),
             recoveryAction: isRecoverable
               ? `Transient MCP state detected; refreshing page snapshot and retrying (attempt ${attempt + 1}/${maxAttempts}).`
               : 'Non-transient failure in MCP step; preserving failure accurately.',
@@ -942,11 +963,11 @@ export async function runPlaywrightMcpSession({
         step.status = 'Failed';
         step.completedAt = new Date().toISOString();
         step.durationMs = Math.max(10, Math.round(performance.now() - stepStartPerf));
-        step.error = lastErr?.message || 'MCP step failed.';
+        step.error = maskText(lastErr?.message || 'MCP step failed.');
         step.detail = step.error;
         if (step.expected && !step.actual) step.actual = step.error;
         run.errors.push(`Step ${step.stepNumber}: ${step.error}`);
-        logs.push(`[${step.completedAt}] Step ${step.stepNumber} FAILED: ${step.error}`);
+        logs.push(maskText(`[${step.completedAt}] Step ${step.stepNumber} FAILED: ${step.error}`));
         for (let j = i + 1; j < run.steps.length; j++) {
           run.steps[j].status = 'Skipped';
           run.steps[j].detail = 'Skipped after earlier failure.';
@@ -963,7 +984,7 @@ export async function runPlaywrightMcpSession({
         const consoleRes = await callTool(tConsole, { level: 'warning' }, 5000);
         const text = extractMcpText(consoleRes).trim();
         if (text && !text.toLowerCase().includes('no console messages')) {
-          const lines = text.split(/\r?\n/).slice(0, 50);
+          const lines = text.split(/\r?\n/).slice(0, 50).map((l) => maskText(l));
           run.console.push(...lines);
           for (const line of lines) {
             if (/\[error\]|error:/i.test(line)) run.errors.push(line);
@@ -982,9 +1003,9 @@ export async function runPlaywrightMcpSession({
         run.assertions = enabledAssertions.map((a, idx) => ({
           id: a.id || `assert_${idx + 1}`,
           type: a.type,
-          label: buildAssertionLabel(a),
-          target: a.target || undefined,
-          expected: String(a.expected || ''),
+          label: maskText(buildAssertionLabel(a)),
+          target: a.target ? maskText(a.target) : undefined,
+          expected: maskText(String(a.expected || '')),
           actual: 'Skipped because a preceding test step failed',
           passed: false,
           durationMs: 0,
@@ -1002,9 +1023,10 @@ export async function runPlaywrightMcpSession({
 
         const evalResults = [];
         for (let idx = 0; idx < enabledAssertions.length; idx++) {
-          const a = enabledAssertions[idx];
+          const origA = enabledAssertions[idx];
+          const a = governanceSession ? governanceSession.rehydrateAssertionForRuntime(origA) : origA;
           const startPerf = performance.now();
-          const label = buildAssertionLabel(a);
+          const label = maskText(buildAssertionLabel(origA));
           let passed = false;
           let actual = '';
           let error = undefined;
@@ -1015,15 +1037,15 @@ export async function runPlaywrightMcpSession({
               const want = a.type === 'text_visible';
               passed = want ? found : !found;
               actual = found ? `Visible on page` : `Not found on page (${meta.url || run.targetUrl})`;
-              if (!passed) error = want ? `Text "${a.expected}" not found` : `Unexpected text "${a.expected}" found`;
+              if (!passed) error = want ? `Text "${origA.expected}" not found` : `Unexpected text "${origA.expected}" found`;
             } else if (a.type === 'url_contains' || a.type === 'url_equals') {
               actual = meta.url || run.targetUrl;
               passed = matchAssertionValue(actual, a.expected, a.type === 'url_equals' ? 'equals' : a.operator || 'contains');
-              if (!passed) error = `Expected URL "${a.expected}", got "${actual}"`;
+              if (!passed) error = `Expected URL "${origA.expected}", got "${actual}"`;
             } else if (a.type === 'title_contains' || a.type === 'title_equals') {
               actual = meta.title || '';
               passed = matchAssertionValue(actual, a.expected, a.type === 'title_equals' ? 'equals' : a.operator || 'contains');
-              if (!passed) error = `Expected title "${a.expected}", got "${actual}"`;
+              if (!passed) error = `Expected title "${origA.expected}", got "${actual}"`;
             } else if (a.type === 'no_console_errors') {
               passed = run.errors.length === 0;
               actual = passed ? '0 console/page errors' : `${run.errors.length} error(s): ${run.errors[0]}`;
@@ -1061,7 +1083,7 @@ export async function runPlaywrightMcpSession({
                 actual = parsed?.val ?? rawEval;
                 passed = parsed?.ok !== false && matchAssertionValue(actual, a.expected, a.operator || (a.type === 'element_attribute' || a.type === 'element_count' ? 'equals' : 'contains'));
               }
-              if (!passed) error = `Expected "${a.expected}", got "${actual}"`;
+              if (!passed) error = `Expected "${origA.expected}", got "${actual}"`;
             }
           } catch (err) {
             passed = false;
@@ -1074,22 +1096,26 @@ export async function runPlaywrightMcpSession({
             shot = await captureStepScreenshot(`assert-${idx + 1}`).catch(() => null);
           }
 
+          const maskedActual = maskText(actual || (passed ? 'Matched' : 'Not matched'));
+          const maskedExpected = maskText(String(origA.expected || (origA.type === 'no_console_errors' ? '0 errors' : '')));
+          const maskedError = error ? maskText(error) : undefined;
+
           evalResults.push({
-            id: a.id || `assert_${idx + 1}`,
-            type: a.type,
+            id: origA.id || `assert_${idx + 1}`,
+            type: origA.type,
             label,
-            target: a.target || undefined,
-            attribute: a.attribute || undefined,
-            operator: a.operator || undefined,
-            expected: String(a.expected || (a.type === 'no_console_errors' ? '0 errors' : '')),
-            actual: actual || (passed ? 'Matched' : 'Not matched'),
+            target: origA.target ? maskText(origA.target) : undefined,
+            attribute: origA.attribute || undefined,
+            operator: origA.operator || undefined,
+            expected: maskedExpected,
+            actual: maskedActual,
             passed,
             durationMs: Math.max(5, Math.round(performance.now() - startPerf)),
-            ...(error ? { error } : {}),
+            ...(maskedError ? { error: maskedError } : {}),
             ...(shot ? { screenshotDataUrl: shot.dataUrl, screenshotUrl: shot.url } : {}),
           });
           if (!passed) {
-            run.errors.push(`Assertion "${label}": Expected "${a.expected}", got "${actual}"`);
+            run.errors.push(maskText(`Assertion "${label}": Expected "${maskedExpected}", got "${maskedActual}"`));
           }
         }
         run.assertions = evalResults;
@@ -1101,13 +1127,14 @@ export async function runPlaywrightMcpSession({
       await callTool(tClose, {}, 4000).catch(() => {});
     }
   } catch (err) {
-    run.errors.push(err.message);
-    logs.push(`[${new Date().toISOString()}] MCP session failed: ${err.message}`);
+    const safeMsg = maskText(err.message);
+    run.errors.push(safeMsg);
+    logs.push(`[${new Date().toISOString()}] MCP session failed: ${safeMsg}`);
     if (run.steps[0] && (run.steps[0].status === 'Pending' || run.steps[0].status === 'Running')) {
       run.steps[0].status = 'Failed';
       run.steps[0].completedAt = new Date().toISOString();
-      run.steps[0].error = err.message;
-      run.steps[0].detail = err.message;
+      run.steps[0].error = safeMsg;
+      run.steps[0].detail = safeMsg;
       for (let j = 1; j < run.steps.length; j++) {
         run.steps[j].status = 'Skipped';
         run.steps[j].detail = 'Skipped after MCP connection failure.';

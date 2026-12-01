@@ -16,6 +16,8 @@ import {
   Trash2,
   ShieldCheck,
   Wand2,
+  Radar,
+  Eye,
 } from 'lucide-react';
 import {
   AiAgentId,
@@ -23,6 +25,8 @@ import {
   BatchExecutionMode,
   BrowserType,
   ExecutionMode,
+  GovernanceCredential,
+  GovernancePolicy,
   LlmConfig,
   McpServerConfig,
   PlaywrightCliStatus,
@@ -34,15 +38,25 @@ import {
   WebExecutionStrategy,
   WebProject,
   WebTest,
+  WebsiteInspectionSummary,
   SavedTestCase,
   TestCaseFolder,
 } from '../../types';
 import { AiTestCaseGeneratorPanel } from './AiTestCaseGeneratorPanel';
+import { ReaScanPhase, ReaWebsiteScanner } from './ReaWebsiteScanner';
 import { AiAgentSelectorBar } from './AiAgentSelectorBar';
 import { Button } from '../ui/Button';
 import { StatusBadge } from '../ui/StatusBadge';
+import { Modal } from '../ui/Modal';
 import { FormField, inputClass, selectClass, textareaClass } from '../ui/FormControls';
 import { isLlmConfigured, LlmRequiredBanner } from '../shared/LlmRequiredModal';
+import { GovernancePanel } from '../shared/GovernancePanel';
+import { GovernancePromptBanner, protectMatchesInPrompt } from './GovernancePromptBanner';
+import {
+  DEFAULT_CLIENT_GOVERNANCE_POLICY,
+  detectSensitiveDataInPrompt,
+  governanceModeLabel,
+} from '../../utils/governance';
 import { uid } from '../../utils/helpers';
 
 const ASSERTION_TYPE_OPTIONS: {
@@ -126,6 +140,21 @@ interface WebTestBuilderProps {
   cliStatus: PlaywrightCliStatus | null;
   reaStatus?: ReaStatusInfo | null;
   llmConfig: LlmConfig;
+  governancePolicy?: GovernancePolicy;
+  credentialVault?: GovernanceCredential[];
+  onUpdateGovernancePolicy?: (next: GovernancePolicy) => void;
+  onSaveVaultEntry?: (entry: {
+    name: string;
+    category: GovernanceCredential['category'];
+    value: string;
+    description?: string;
+  }) => Promise<GovernanceCredential | null>;
+  onDeleteVaultEntry?: (id: string) => Promise<void>;
+  onSyncCredentialVault?: (nextVault: GovernanceCredential[]) => void;
+  onProtectPromptSecrets?: (
+    text: string,
+    url: string
+  ) => Promise<{ protectedText: string; protectedUrl: string; protectedCount: number }>;
   initialBuilderMode?: 'direct' | 'generate';
   folders?: TestCaseFolder[];
   onSaveFolder?: (draft: { id?: string; name: string; parentId?: string | null }) => TestCaseFolder;
@@ -185,6 +214,13 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
   cliStatus,
   reaStatus = null,
   llmConfig,
+  governancePolicy = DEFAULT_CLIENT_GOVERNANCE_POLICY,
+  credentialVault = [],
+  onUpdateGovernancePolicy,
+  onSaveVaultEntry,
+  onDeleteVaultEntry,
+  onSyncCredentialVault,
+  onProtectPromptSecrets,
   initialBuilderMode = 'direct',
   folders = [],
   onSaveFolder,
@@ -245,6 +281,57 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
   const [builderMode, setBuilderMode] = useState<'direct' | 'generate'>(initialBuilderMode);
   const [refreshingRea, setRefreshingRea] = useState(false);
   const [llmError, setLlmError] = useState<string | null>(null);
+  const [governanceError, setGovernanceError] = useState<string | null>(null);
+  const [governanceModalOpen, setGovernanceModalOpen] = useState(false);
+  const [protectingSecrets, setProtectingSecrets] = useState(false);
+  const [directScanPhase, setDirectScanPhase] = useState<ReaScanPhase>('idle');
+  const [directScanElapsedMs, setDirectScanElapsedMs] = useState(0);
+  const [directInspection, setDirectInspection] = useState<WebsiteInspectionSummary | null>(null);
+  const [directScanError, setDirectScanError] = useState<string | null>(null);
+
+  const directSecretScan = detectSensitiveDataInPrompt(instructions, governancePolicy);
+  const isLocalOnlyPolicy = governancePolicy.mode === 'local-only';
+
+  React.useEffect(() => {
+    if (directScanPhase !== 'scanning') return;
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      setDirectScanElapsedMs(Math.round(performance.now() - started));
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [directScanPhase]);
+
+  const handleDirectReaScan = async () => {
+    if (!websiteUrl.trim() || directScanPhase === 'scanning') return;
+    const started = performance.now();
+    setDirectScanPhase('scanning');
+    setDirectScanElapsedMs(0);
+    setDirectScanError(null);
+    setGovernanceError(null);
+    try {
+      const res = await fetch('/api/web-tests/inspect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: websiteUrl.trim(), includeRea: true }),
+      });
+      const data = (await res.json().catch(() => ({}))) as WebsiteInspectionSummary & { error?: string };
+      setDirectScanElapsedMs(Math.round(performance.now() - started));
+      if (data && typeof data === 'object' && 'finalUrl' in data) {
+        setDirectInspection(data);
+      }
+      if (!res.ok || !data?.reachable) {
+        setDirectScanPhase('error');
+        setDirectScanError(data?.error || `REA could not reach "${websiteUrl.trim()}".`);
+        return;
+      }
+      setDirectScanPhase('done');
+      if (onRefreshRea) await onRefreshRea().catch(() => {});
+    } catch (err) {
+      setDirectScanElapsedMs(Math.round(performance.now() - started));
+      setDirectScanPhase('error');
+      setDirectScanError(err instanceof Error ? err.message : 'REA website inspection failed.');
+    }
+  };
 
   const activeProject = projects.find((p) => p.id === projectId) || initialProject;
   const selectedMcp = mcpServers.find((s) => s.id === mcpServerId) || mcpServers[0];
@@ -263,8 +350,50 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
     cliStatus?.browsers?.some((info) => info.name === selectedBrowser && !info.installed)
   );
 
-  const handleSave = (): WebTest | null => {
+  const protectDirectPromptBeforePersist = async (): Promise<{
+    nextInstructions: string;
+    nextUrl: string;
+  } | null> => {
+    setGovernanceError(null);
+    if (governancePolicy.mode === 'block-sensitive' && directSecretScan.hasSensitiveData) {
+      setGovernanceError(
+        `Data Governance Policy ("Block Prompts Containing Raw Secrets") blocked saving or running raw sensitive data (${directSecretScan.categories.join(', ')}). Click "Move to Encrypted Vault" or remove raw credentials.`
+      );
+      return null;
+    }
+    if (
+      governancePolicy.blockOnHighRiskExposure &&
+      !isLocalOnlyPolicy &&
+      directInspection?.securityAudit?.riskLevel === 'high'
+    ) {
+      setGovernanceError(
+        'Data Governance Policy ("Block on High-Risk Security Exposure") blocked running external AI on this site because REA detected high-risk security findings. Switch to Local-Only mode or remediate the findings.'
+      );
+      return null;
+    }
+    let nextInstructions = instructions;
+    let nextUrl = websiteUrl.trim() || 'https://example.com';
+    if (
+      governancePolicy.redactPersistentStorage &&
+      directSecretScan.hasSensitiveData &&
+      onProtectPromptSecrets
+    ) {
+      const res = await onProtectPromptSecrets(nextInstructions, nextUrl);
+      if (res.protectedCount > 0) {
+        nextInstructions = res.protectedText;
+        nextUrl = res.protectedUrl;
+        setInstructions(nextInstructions);
+        setWebsiteUrl(nextUrl);
+      }
+    }
+    return { nextInstructions, nextUrl };
+  };
+
+  const handleSave = async (): Promise<WebTest | null> => {
     if (!projectId && projects.length === 0) return null;
+    const protectedPayload = await protectDirectPromptBeforePersist();
+    if (!protectedPayload) return null;
+
     const effectiveBrowsers =
       executionStrategy === 'Parallel'
         ? selectedBrowsers.length > 0
@@ -277,7 +406,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
       id: test?.id,
       projectId: projectId || projects[0].id,
       name: name.trim() || 'Untitled Web Test',
-      websiteUrl: websiteUrl.trim() || 'https://example.com',
+      websiteUrl: protectedPayload.nextUrl,
       browser: primaryBrowser,
       browsers: effectiveBrowsers,
       executionStrategy,
@@ -289,7 +418,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
       cliSkillName: engine === 'playwright-cli' ? resolvedSkill?.displayName : undefined,
       timeoutMs,
       maxRetries,
-      instructions,
+      instructions: protectedPayload.nextInstructions,
       assertions,
       lastStatus: test?.lastStatus,
       lastExecutedAt: test?.lastExecutedAt,
@@ -299,7 +428,10 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
 
   const handleRun = async () => {
     if (startingRun || (executionStrategy === 'Parallel' && selectedBrowsers.length === 0)) return;
-    if (instructions.trim() && !isLlmConfigured(llmConfig)) {
+    const protectedPayload = await protectDirectPromptBeforePersist();
+    if (!protectedPayload) return;
+
+    if (protectedPayload.nextInstructions.trim() && !isLocalOnlyPolicy && !isLlmConfigured(llmConfig)) {
       setLlmError(
         'LLM is not configured in Settings. Your prompt cannot run until you configure an AI provider, API key (if required), and model.'
       );
@@ -314,7 +446,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
         id: test?.id || uid('wtest_pending'),
         projectId: projectId || projects[0]?.id || '',
         name: name.trim() || 'Untitled Web Test',
-        websiteUrl: websiteUrl.trim() || 'https://example.com',
+        websiteUrl: protectedPayload.nextUrl,
         browser: primaryBrowser,
         browsers: effectiveBrowsers,
         executionStrategy,
@@ -326,7 +458,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
         cliSkillName: engine === 'playwright-cli' ? resolvedSkill?.displayName : undefined,
         timeoutMs,
         maxRetries,
-        instructions,
+        instructions: protectedPayload.nextInstructions,
         assertions,
         createdAt: test?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -334,7 +466,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
       return;
     }
     setLlmError(null);
-    const saved = handleSave();
+    const saved = await handleSave();
     if (saved) {
       setStartingRun(true);
       try {
@@ -347,7 +479,13 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
 
   const handleEnhance = async () => {
     if (!instructions.trim()) return;
-    if (!isLlmConfigured(llmConfig)) {
+    if (governancePolicy.mode === 'block-sensitive' && directSecretScan.hasSensitiveData) {
+      setGovernanceError(
+        `Data Governance Policy ("Block Prompts Containing Raw Secrets") blocked sending raw credentials (${directSecretScan.categories.join(', ')}) to AI. Move them to the Encrypted Vault first.`
+      );
+      return;
+    }
+    if (!isLocalOnlyPolicy && !isLlmConfigured(llmConfig)) {
       setLlmError(
         'LLM is not configured in Settings. Configure an AI provider and model to enhance your prompt with AI.'
       );
@@ -361,6 +499,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
       return;
     }
     setLlmError(null);
+    setGovernanceError(null);
     setEnhancing(true);
     try {
       const next = await onEnhancePrompt(instructions, websiteUrl, aiAgentId, {
@@ -429,6 +568,15 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setGovernanceModalOpen(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-xs font-medium bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7] transition-colors cursor-pointer"
+            title="Configure AI Data Security Governance & Encrypted Credential Vault"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>{governanceModeLabel(governancePolicy.mode)}</span>
+          </button>
+          <button
+            type="button"
             onClick={onConfigureLlm}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-xs font-medium bg-[#F8FAFC] border border-[#E5E7EB] text-[#64748B] hover:text-[#111827] hover:border-[#635BFF]/40 transition-colors cursor-pointer"
             title="Configure LLM Provider"
@@ -436,12 +584,12 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
             <Sparkles className="h-3.5 w-3.5 text-[#635BFF]" />
             <span>{llmConfig.model ? `LLM: ${llmConfig.model}` : 'Configure LLM'}</span>
           </button>
-          <Button variant="secondary" onClick={handleSave} disabled={projects.length === 0}>
+          <Button variant="secondary" onClick={() => void handleSave()} disabled={projects.length === 0}>
             <Save className="h-4 w-4" />
             Save Test
           </Button>
           <Button
-            onClick={handleRun}
+            onClick={() => void handleRun()}
             disabled={
               startingRun ||
               projects.length === 0 ||
@@ -728,6 +876,11 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           maxRetries={maxRetries}
           llmConfig={llmConfig}
           reaStatus={reaStatus}
+          governancePolicy={governancePolicy}
+          credentialVault={credentialVault}
+          onSaveVaultEntry={onSaveVaultEntry}
+          onSyncCredentialVault={onSyncCredentialVault}
+          onOpenGovernanceSettings={() => setGovernanceModalOpen(true)}
           folders={folders}
           onSaveFolder={onSaveFolder}
           onConfigureLlm={onConfigureLlm}
@@ -770,7 +923,18 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
             <Button
               size="sm"
               variant="secondary"
-              onClick={handleEnhance}
+              onClick={() => void handleDirectReaScan()}
+              loading={directScanPhase === 'scanning'}
+              disabled={!websiteUrl.trim()}
+              title="Run REA CDP + Playwright inspection and Passive Security Audit on the target URL before running"
+            >
+              <Radar className="h-3.5 w-3.5 text-[#635BFF]" />
+              REA Scan &amp; Audit
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleEnhance()}
               loading={enhancing}
               disabled={!instructions.trim()}
             >
@@ -783,6 +947,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
               onClick={() => {
                 setInstructions('');
                 setLlmError(null);
+                setGovernanceError(null);
               }}
               disabled={!instructions}
             >
@@ -806,7 +971,7 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           onTestAgent={onTestAgent}
         />
 
-        {!isLlmConfigured(llmConfig) && (llmError || instructions.trim().length > 0) && (
+        {!isLocalOnlyPolicy && !isLlmConfigured(llmConfig) && (llmError || instructions.trim().length > 0) && (
           <LlmRequiredBanner
             isError={Boolean(llmError)}
             message={
@@ -824,8 +989,51 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           onChange={(e) => {
             setInstructions(e.target.value);
             if (llmError) setLlmError(null);
+            if (governanceError) setGovernanceError(null);
           }}
           placeholder="Example: Open the website, navigate to the login page, enter the username and password, click Login, and verify that the dashboard is displayed."
+        />
+
+        {governanceError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
+          >
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#DC2626]" />
+              <span>{governanceError}</span>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => setGovernanceModalOpen(true)}>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Policy &amp; Vault
+            </Button>
+          </div>
+        )}
+
+        <GovernancePromptBanner
+          policy={governancePolicy}
+          matches={directSecretScan.matches}
+          categories={directSecretScan.categories}
+          protecting={protectingSecrets}
+          vaultCount={credentialVault.length}
+          onOpenGovernanceSettings={() => setGovernanceModalOpen(true)}
+          onProtectInVault={
+            onSaveVaultEntry
+              ? async () => {
+                  setProtectingSecrets(true);
+                  try {
+                    const nextText = await protectMatchesInPrompt(
+                      instructions,
+                      directSecretScan.matches,
+                      onSaveVaultEntry
+                    );
+                    setInstructions(nextText);
+                  } finally {
+                    setProtectingSecrets(false);
+                  }
+                }
+              : undefined
+          }
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -844,12 +1052,12 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={handleSave} disabled={projects.length === 0}>
+            <Button size="sm" variant="secondary" onClick={() => void handleSave()} disabled={projects.length === 0}>
               Save Test
             </Button>
             <Button
               size="sm"
-              onClick={handleRun}
+              onClick={() => void handleRun()}
               disabled={
                 startingRun ||
                 projects.length === 0 ||
@@ -863,6 +1071,64 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Live REA Scan & Passive Security Audit in Direct AI Automation Mode */}
+      {directScanPhase !== 'idle' && (
+        <div className="space-y-3">
+          <ReaWebsiteScanner
+            url={websiteUrl.trim() || 'https://'}
+            phase={directScanPhase}
+            elapsedMs={directScanElapsedMs}
+            reaStatus={reaStatus}
+            inspection={directInspection}
+            errorMsg={directScanError}
+          />
+          {directInspection?.dom && (
+            <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-4 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Eye className="h-4 w-4 text-[#635BFF]" />
+                  <span className="font-semibold text-[#111827]">
+                    REA Grounded Controls &amp; Passive Security Audit
+                  </span>
+                  <StatusBadge status={directInspection.reachable ? 'Passed' : 'Failed'} />
+                </div>
+                {directInspection.reaAnalysis && (
+                  <span className="text-[11px] font-mono text-[#64748B]">
+                    REA CDP: {directInspection.reaAnalysis.connected ? directInspection.reaAnalysis.toolsUsed.join(', ') : 'Offline'}
+                  </span>
+                )}
+              </div>
+              <p className="text-[#475569]">
+                Observed: <strong>{directInspection.dom.inputs.length}</strong> input(s) ·{' '}
+                <strong>{directInspection.dom.buttons.length}</strong> button(s) ·{' '}
+                <strong>{directInspection.dom.links.length}</strong> link(s)
+                {directInspection.reaAnalysis?.pageInspection?.accessibilityNodeCount != null
+                  ? ` · ${directInspection.reaAnalysis.pageInspection.accessibilityNodeCount} a11y nodes`
+                  : ''}
+              </p>
+              {directInspection.securityAudit && directInspection.securityAudit.findings.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                  {directInspection.securityAudit.findings.map((f) => (
+                    <div
+                      key={f.id}
+                      className="rounded-[8px] border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2 space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#111827]">{f.title}</span>
+                        <span className="text-[10px] font-mono uppercase text-[#64748B]">
+                          {f.source} · {f.severity}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#475569]">{f.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Dedicated Assertions Builder */}
       <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-5 shadow-2xs space-y-3.5">
@@ -1341,6 +1607,38 @@ export const WebTestBuilder: React.FC<WebTestBuilderProps> = ({
           </div>
         </div>
       </div>
+
+      {onUpdateGovernancePolicy && onSaveVaultEntry && onDeleteVaultEntry && (
+        <Modal
+          open={governanceModalOpen}
+          onClose={() => setGovernanceModalOpen(false)}
+          title="AI Data Security & Governance"
+          description="Configure how Testora protects credentials, PII, and sensitive data across REA + AI testing."
+          maxWidth="max-w-3xl"
+        >
+          <div className="space-y-4">
+            <GovernancePanel
+              policy={governancePolicy}
+              vault={credentialVault}
+              onUpdatePolicy={onUpdateGovernancePolicy}
+              onSaveVaultEntry={onSaveVaultEntry}
+              onDeleteVaultEntry={onDeleteVaultEntry}
+              compact
+              onInsertPlaceholder={(token) => {
+                if (builderMode === 'direct') {
+                  setInstructions((prev) => (prev ? `${prev} ${token}` : token));
+                }
+                setGovernanceModalOpen(false);
+              }}
+            />
+            <div className="flex justify-end pt-2 border-t border-[#E5E7EB]">
+              <Button variant="secondary" size="sm" onClick={() => setGovernanceModalOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

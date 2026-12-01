@@ -67,11 +67,73 @@ export interface LlmConfig {
   providerId: LlmProviderId;
   baseUrl: string;
   apiKey: string;
+  apiKeyConfigured?: boolean;
+  apiKeyMasked?: string;
   model: string;
   availableModels: LlmModelOption[];
   lastVerifiedAt?: string | null;
   status: 'unconfigured' | 'configured' | 'connected' | 'error';
   lastError?: string;
+}
+
+export type GovernanceMode = 'strict-redact' | 'block-sensitive' | 'local-only';
+
+export interface GovernancePolicy {
+  mode: GovernanceMode;
+  zeroRetentionMode: boolean;
+  redactPersistentStorage: boolean;
+  redactPiiInAiPrompts: boolean;
+  reaSecurityAudit: boolean;
+  blockOnHighRiskExposure?: boolean;
+}
+
+export interface GovernanceCredential {
+  id: string;
+  name: string;
+  placeholder: string;
+  category: 'credential' | 'password' | 'api_key' | 'token' | 'pii';
+  description?: string;
+  hasValue?: boolean;
+  maskedPreview?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GovernanceAuditSummary {
+  mode: GovernanceMode;
+  policyEnforced: boolean;
+  zeroRetentionMode: boolean;
+  redactPersistentStorage: boolean;
+  llmReceivedSecrets: boolean;
+  llmMemoryDisabled: boolean;
+  sensitiveItemsDetected: number;
+  sensitiveCategories: string[];
+  redactedCount: number;
+  tokensIssued?: Array<{ placeholder: string; category: string; masked: string }>;
+  localFallbackUsed?: boolean;
+  reaSecurityFindingsCount?: number;
+  auditTimestamp: string;
+}
+
+export interface ReaSecurityFinding {
+  id: string;
+  severity: 'high' | 'medium' | 'low' | 'info';
+  category: string;
+  source: 'REA' | 'DOM' | 'Transport';
+  title: string;
+  detail: string;
+  recommendation: string;
+}
+
+export interface ReaSecurityAudit {
+  riskLevel: 'high' | 'medium' | 'low' | 'clean';
+  findings: ReaSecurityFinding[];
+  sensitiveFieldsDetected: number;
+  passwordInputsCount: number;
+  exposedSecretsCount: number;
+  storageKeysCount: number;
+  redactedForLlm: boolean;
+  auditedAt: string;
 }
 
 export interface WebProject {
@@ -251,6 +313,7 @@ export interface WebsiteInspectionSummary {
   consoleErrors?: string[];
   pageErrors?: string[];
   screenshotUrl?: string | null;
+  securityAudit?: ReaSecurityAudit | null;
   reaAnalysis?: {
     connected: boolean;
     durationMs?: number;
@@ -267,6 +330,7 @@ export interface WebsiteInspectionSummary {
       accessibilityNodeCount?: number | null;
       accessibilityPreview?: string[];
       domUrls?: string[];
+      storageKeys?: string[];
       networkRequestCount?: number;
       networkRequests?: Array<{
         method: string;
@@ -413,8 +477,10 @@ export interface WebRun {
     accessibilityNodeCount?: number | null;
     networkRequestCount?: number;
     endpointCandidates?: string[];
+    securityAudit?: ReaSecurityAudit | null;
     error?: string | null;
   } | null;
+  governance?: GovernanceAuditSummary | null;
   inspectionSummary?: {
     reachable: boolean;
     finalUrl?: string;
@@ -493,6 +559,7 @@ export interface WebBatchRun {
     runsWithRea: number;
     endpointCandidatesCount: number;
   };
+  governance?: GovernanceAuditSummary | null;
 }
 
 export interface WebTestSuiteReaAnalysis {
@@ -758,6 +825,8 @@ export interface AppState {
   apiEnvironments: ApiEnvironment[];
   apiRuns: ApiRun[];
   llmConfig: LlmConfig;
+  governancePolicy?: GovernancePolicy;
+  credentialVault?: GovernanceCredential[];
   preferences: AppPreferences;
 }
 

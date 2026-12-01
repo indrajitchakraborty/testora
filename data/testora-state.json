@@ -2,476 +2,365 @@
   "lastApproach": "web",
   "webProjects": [
     {
-      "id": "wproj_3b5r2opi0w",
+      "id": "wproj_t8jbidv3h6",
       "name": "Test",
       "description": "",
-      "baseUrl": "https://google.com",
+      "baseUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
       "environment": "Development",
-      "createdAt": "2026-11-27T09:45:13.856Z",
-      "updatedAt": "2026-11-27T10:50:00.490Z"
+      "createdAt": "2026-12-01T11:48:14.298Z",
+      "updatedAt": "2026-12-01T12:08:10.090Z"
     }
   ],
-  "webTests": [],
+  "webTests": [
+    {
+      "id": "wtest_alxrkjw529",
+      "projectId": "wproj_t8jbidv3h6",
+      "name": "Untitled Web Test",
+      "websiteUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+      "browser": "Chromium",
+      "browsers": [
+        "Chromium"
+      ],
+      "executionStrategy": "Individual",
+      "executionMode": "Headed",
+      "engine": "playwright-cli",
+      "aiAgentId": "claude-code",
+      "cliSkillName": "playwright-cli (Agents Default)",
+      "timeoutMs": 15000,
+      "maxRetries": 2,
+      "instructions": "",
+      "assertions": [],
+      "lastStatus": "Passed",
+      "lastExecutedAt": "2026-12-01T13:39:34.851Z",
+      "createdAt": "2026-12-01T11:49:03.009Z",
+      "updatedAt": "2026-12-01T12:08:10.090Z"
+    }
+  ],
   "webTestCases": [
     {
-      "caseCode": "TC-001",
-      "projectId": "wproj_3b5r2opi0w",
-      "folderId": "tcf_pgigx0l5sx",
-      "title": "Positive login with valid credentials redirects to success page",
-      "category": "Positive",
-      "priority": "Critical",
-      "objective": "Verify that entering valid username and password and clicking Submit logs the user in and displays the success page.",
-      "preconditions": "Browser is open and network access to https://practicetestautomation.com/practice-test-login/ is available.",
-      "testData": {
-        "username": "student",
-        "password": "Password123"
-      },
-      "steps": [
-        "Open https://practicetestautomation.com/practice-test-login/",
-        "Fill Username field with student",
-        "Fill Password field with Password123",
-        "Click Submit button",
-        "Verify page URL contains practicetestautomation.com/logged-in-successfully/",
-        "Verify page contains text Congratulations or successfully logged in",
-        "Verify Log out button is visible"
-      ],
-      "expectedResult": "The browser navigates to the logged-in-successfully page, displays a success message, and shows the Log out button.",
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "url_contains",
-          "target": "practicetestautomation.com/logged-in-successfully/",
-          "expected": "practicetestautomation.com/logged-in-successfully/",
-          "enabled": true
-        },
-        {
-          "id": "tc_1_assert_2",
-          "type": "text_visible",
-          "target": "Congratulations",
-          "expected": "Congratulations",
-          "enabled": true
-        },
-        {
-          "id": "tc_1_assert_3",
-          "type": "element_visible",
-          "target": "Log out",
-          "expected": "Log out button visible",
-          "enabled": true
-        }
-      ],
-      "groundedElements": [
-        "#username",
-        "#password",
-        "#submit",
-        "practicetestautomation.com/logged-in-successfully/",
-        "Log out"
-      ],
-      "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-      "browser": "Chromium",
-      "browsers": [
-        "Chromium"
-      ],
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "engine": "playwright-cli",
-      "aiAgentId": "claude-code",
-      "cliSkillId": "installed-claude-playwright-cli",
-      "timeoutMs": 15000,
-      "maxRetries": 2,
-      "source": "REA + AI",
-      "reaEvidenceIds": [
-        "ev_d8ff7280437a80fdcad8ea41a4f28492c50497925961fd80ac951baa68d70b9f",
-        "ev_9db9df583e8ec60623ed659e185bd34fef9baf93b7d5a0853c74b4d2e15a4a82",
-        "ev_f4ab18888483efade0cf220133dc455879c38acb26807a1a7ceaf526cf3b0c86",
-        "ev_10616ec560bef227d1322582f4a67baa591fc36611d06bcaedd9f7d56fc60a5d"
-      ],
-      "id": "wtc_wjjvsjl5t5",
-      "createdAt": "2026-11-27T12:57:48.713Z",
-      "updatedAt": "2026-11-27T12:57:48.713Z"
-    },
-    {
-      "caseCode": "TC-002",
-      "projectId": "wproj_3b5r2opi0w",
-      "folderId": "tcf_pgigx0l5sx",
-      "title": "Positive login verifies successful URL redirect",
-      "category": "Positive",
-      "priority": "High",
-      "objective": "Verify that submitting valid credentials redirects the browser to the logged-in-successfully URL.",
-      "preconditions": "Browser is open and network access to https://practicetestautomation.com/practice-test-login/ is available.",
-      "testData": {
-        "username": "student",
-        "password": "Password123"
-      },
-      "steps": [
-        "Open https://practicetestautomation.com/practice-test-login/",
-        "Fill Username field with student",
-        "Fill Password field with Password123",
-        "Click Submit button",
-        "Verify page URL contains practicetestautomation.com/logged-in-successfully/"
-      ],
-      "expectedResult": "After clicking Submit, the current page URL contains practicetestautomation.com/logged-in-successfully/.",
-      "assertions": [
-        {
-          "id": "tc_2_assert_1",
-          "type": "url_contains",
-          "target": "practicetestautomation.com/logged-in-successfully/",
-          "expected": "practicetestautomation.com/logged-in-successfully/",
-          "enabled": true
-        }
-      ],
-      "groundedElements": [
-        "#username",
-        "#password",
-        "#submit",
-        "practicetestautomation.com/logged-in-successfully/"
-      ],
-      "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-      "browser": "Chromium",
-      "browsers": [
-        "Chromium"
-      ],
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "engine": "playwright-cli",
-      "aiAgentId": "claude-code",
-      "cliSkillId": "installed-claude-playwright-cli",
-      "timeoutMs": 15000,
-      "maxRetries": 2,
-      "source": "REA + AI",
-      "reaEvidenceIds": [
-        "ev_d8ff7280437a80fdcad8ea41a4f28492c50497925961fd80ac951baa68d70b9f",
-        "ev_9db9df583e8ec60623ed659e185bd34fef9baf93b7d5a0853c74b4d2e15a4a82",
-        "ev_f4ab18888483efade0cf220133dc455879c38acb26807a1a7ceaf526cf3b0c86",
-        "ev_10616ec560bef227d1322582f4a67baa591fc36611d06bcaedd9f7d56fc60a5d"
-      ],
-      "id": "wtc_zbajawl5t5",
-      "createdAt": "2026-11-27T12:57:48.713Z",
-      "updatedAt": "2026-11-27T12:57:48.713Z"
-    },
-    {
       "caseCode": "TC-003",
-      "projectId": "wproj_3b5r2opi0w",
-      "folderId": "tcf_pgigx0l5sx",
-      "title": "Positive login verifies success page contains expected text",
-      "category": "Positive",
-      "priority": "High",
-      "objective": "Verify that the success page displays the expected confirmation text after a valid login.",
-      "preconditions": "Browser is open and network access to https://practicetestautomation.com/practice-test-login/ is available.",
+      "projectId": "wproj_t8jbidv3h6",
+      "folderId": "tcf_sdfbj22ogj",
+      "title": "Login with vault username and wrong password shows error",
+      "category": "Negative",
+      "priority": "Critical",
+      "objective": "Verify that using the configured username with an incorrect password prevents login.",
+      "preconditions": "Browser is on the WordPress login page; {{VAULT_USERNAME}} is available as a placeholder",
       "testData": {
-        "username": "student",
-        "password": "Password123"
+        "username": "{{VAULT_USERNAME}}",
+        "password": "incorrectPassword"
       },
       "steps": [
-        "Open https://practicetestautomation.com/practice-test-login/",
-        "Fill Username field with student",
-        "Fill Password field with Password123",
-        "Click Submit button",
-        "Verify page contains text Congratulations or successfully logged in"
+        "Open https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "Fill Username or Email Address with {{VAULT_USERNAME}}",
+        "Fill Password with incorrectPassword",
+        "Click Log In",
+        "Verify error message is displayed and user remains on login page"
       ],
-      "expectedResult": "The success page displays visible text matching Congratulations or successfully logged in.",
+      "expectedResult": "Authentication fails, the login page reloads with an error message, and the dashboard is not reached.",
       "assertions": [
         {
           "id": "tc_3_assert_1",
-          "type": "text_visible",
-          "target": "Congratulations",
-          "expected": "Congratulations",
+          "type": "url_contains",
+          "expected": "wp-login.php",
+          "enabled": true
+        },
+        {
+          "id": "tc_3_assert_2",
+          "type": "element_visible",
+          "target": "#loginform",
+          "expected": "true",
           "enabled": true
         }
       ],
       "groundedElements": [
-        "#username",
-        "#password",
-        "#submit",
-        "Congratulations"
+        "#user_login",
+        "#user_pass",
+        "#wp-submit"
       ],
-      "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
+      "websiteUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
       "browser": "Chromium",
       "browsers": [
         "Chromium"
       ],
       "executionStrategy": "Individual",
-      "executionMode": "Headless",
+      "executionMode": "Headed",
       "engine": "playwright-cli",
       "aiAgentId": "claude-code",
-      "cliSkillId": "installed-claude-playwright-cli",
       "timeoutMs": 15000,
       "maxRetries": 2,
       "source": "REA + AI",
       "reaEvidenceIds": [
-        "ev_d8ff7280437a80fdcad8ea41a4f28492c50497925961fd80ac951baa68d70b9f",
-        "ev_9db9df583e8ec60623ed659e185bd34fef9baf93b7d5a0853c74b4d2e15a4a82",
-        "ev_f4ab18888483efade0cf220133dc455879c38acb26807a1a7ceaf526cf3b0c86",
-        "ev_10616ec560bef227d1322582f4a67baa591fc36611d06bcaedd9f7d56fc60a5d"
+        "ev_d4a15100df4b0af119cc8e2eb7392a7b7b45e30a869f90515bd3d4f37b5ad7f7",
+        "ev_6f8a479c954a8e42c25db5c0aac9bd824d44e05d8c58265b2220c8b8062ddf4f",
+        "ev_952380989e0a1f3a0723082c34bc6ae94fc45cd517bcefaac069847620ab56d9"
       ],
-      "id": "wtc_kgiatzl5t5",
-      "createdAt": "2026-11-27T12:57:48.713Z",
-      "updatedAt": "2026-11-27T12:57:48.713Z"
+      "id": "wtc_0tp91u2ogr",
+      "createdAt": "2026-12-01T13:46:06.555Z",
+      "updatedAt": "2026-12-01T13:46:06.555Z",
+      "lastStatus": "Passed",
+      "lastExecutedAt": "2026-12-01T13:47:29.191Z",
+      "lastRunId": "wrun_8c47ac967ab5"
     },
     {
       "caseCode": "TC-004",
-      "projectId": "wproj_3b5r2opi0w",
-      "folderId": "tcf_pgigx0l5sx",
-      "title": "Positive login verifies Log out button is displayed after login",
-      "category": "Positive",
+      "projectId": "wproj_t8jbidv3h6",
+      "folderId": "tcf_sdfbj22ogj",
+      "title": "Login with empty username and vault password shows error",
+      "category": "Negative",
       "priority": "High",
-      "objective": "Verify that the Log out button is visible on the page after a successful login.",
-      "preconditions": "Browser is open and network access to https://practicetestautomation.com/practice-test-login/ is available.",
+      "objective": "Verify that submitting with an empty username and a password blocks login.",
+      "preconditions": "Browser is on the WordPress login page; {{VAULT_PASSWORD}} is available as a placeholder",
       "testData": {
-        "username": "student",
-        "password": "Password123"
+        "username": "",
+        "password": "{{VAULT_PASSWORD}}"
       },
       "steps": [
-        "Open https://practicetestautomation.com/practice-test-login/",
-        "Fill Username field with student",
-        "Fill Password field with Password123",
-        "Click Submit button",
-        "Verify Log out button is visible"
+        "Open https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "Fill Password with {{VAULT_PASSWORD}}",
+        "Click Log In",
+        "Verify error message is displayed and user remains on login page"
       ],
-      "expectedResult": "The Log out button is displayed on the success page after login.",
+      "expectedResult": "The user is not authenticated, the login form remains visible, and an error message is shown.",
       "assertions": [
         {
           "id": "tc_4_assert_1",
+          "type": "url_contains",
+          "expected": "wp-login.php",
+          "enabled": true
+        },
+        {
+          "id": "tc_4_assert_2",
           "type": "element_visible",
-          "target": "Log out",
-          "expected": "Log out button visible",
+          "target": "#loginform",
+          "expected": "true",
           "enabled": true
         }
       ],
       "groundedElements": [
-        "#username",
-        "#password",
-        "#submit",
-        "Log out"
+        "#user_login",
+        "#user_pass",
+        "#wp-submit"
       ],
-      "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
+      "websiteUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
       "browser": "Chromium",
       "browsers": [
         "Chromium"
       ],
       "executionStrategy": "Individual",
-      "executionMode": "Headless",
+      "executionMode": "Headed",
       "engine": "playwright-cli",
       "aiAgentId": "claude-code",
-      "cliSkillId": "installed-claude-playwright-cli",
       "timeoutMs": 15000,
       "maxRetries": 2,
       "source": "REA + AI",
       "reaEvidenceIds": [
-        "ev_d8ff7280437a80fdcad8ea41a4f28492c50497925961fd80ac951baa68d70b9f",
-        "ev_9db9df583e8ec60623ed659e185bd34fef9baf93b7d5a0853c74b4d2e15a4a82",
-        "ev_f4ab18888483efade0cf220133dc455879c38acb26807a1a7ceaf526cf3b0c86",
-        "ev_10616ec560bef227d1322582f4a67baa591fc36611d06bcaedd9f7d56fc60a5d"
+        "ev_d4a15100df4b0af119cc8e2eb7392a7b7b45e30a869f90515bd3d4f37b5ad7f7",
+        "ev_6f8a479c954a8e42c25db5c0aac9bd824d44e05d8c58265b2220c8b8062ddf4f",
+        "ev_952380989e0a1f3a0723082c34bc6ae94fc45cd517bcefaac069847620ab56d9"
       ],
-      "id": "wtc_o2qabtl5t5",
-      "createdAt": "2026-11-27T12:57:48.713Z",
-      "updatedAt": "2026-11-27T12:57:48.713Z"
-    },
-    {
-      "caseCode": "TC-005",
-      "projectId": "wproj_3b5r2opi0w",
-      "folderId": "tcf_pgigx0l5sx",
-      "title": "Positive login page loads with required fields and Submit button",
-      "category": "Positive",
-      "priority": "Medium",
-      "objective": "Verify that the login page loads and displays the Username field, Password field, and Submit button.",
-      "preconditions": "Browser is open and network access to https://practicetestautomation.com/practice-test-login/ is available.",
-      "testData": {},
-      "steps": [
-        "Open https://practicetestautomation.com/practice-test-login/",
-        "Verify Username input field is visible",
-        "Verify Password input field is visible",
-        "Verify Submit button is visible"
-      ],
-      "expectedResult": "The login page displays the Username field, Password field, and Submit button.",
-      "assertions": [
-        {
-          "id": "tc_5_assert_1",
-          "type": "element_visible",
-          "target": "Username",
-          "expected": "Username field visible",
-          "enabled": true
-        },
-        {
-          "id": "tc_5_assert_2",
-          "type": "element_visible",
-          "target": "Password",
-          "expected": "Password field visible",
-          "enabled": true
-        },
-        {
-          "id": "tc_5_assert_3",
-          "type": "element_visible",
-          "target": "Submit",
-          "expected": "Submit button visible",
-          "enabled": true
-        }
-      ],
-      "groundedElements": [
-        "#username",
-        "#password",
-        "#submit"
-      ],
-      "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-      "browser": "Chromium",
-      "browsers": [
-        "Chromium"
-      ],
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "engine": "playwright-cli",
-      "aiAgentId": "claude-code",
-      "cliSkillId": "installed-claude-playwright-cli",
-      "timeoutMs": 15000,
-      "maxRetries": 2,
-      "source": "REA + AI",
-      "reaEvidenceIds": [
-        "ev_d8ff7280437a80fdcad8ea41a4f28492c50497925961fd80ac951baa68d70b9f",
-        "ev_9db9df583e8ec60623ed659e185bd34fef9baf93b7d5a0853c74b4d2e15a4a82",
-        "ev_f4ab18888483efade0cf220133dc455879c38acb26807a1a7ceaf526cf3b0c86",
-        "ev_10616ec560bef227d1322582f4a67baa591fc36611d06bcaedd9f7d56fc60a5d"
-      ],
-      "id": "wtc_qy3qmel5t5",
-      "createdAt": "2026-11-27T12:57:48.713Z",
-      "updatedAt": "2026-11-27T12:57:48.713Z"
+      "id": "wtc_qxjzep2ogr",
+      "createdAt": "2026-12-01T13:46:06.555Z",
+      "updatedAt": "2026-12-01T13:46:06.555Z"
     }
   ],
   "webTestCaseFolders": [
     {
-      "id": "tcf_pgigx0l5sx",
-      "name": "TC-Positive-Login",
+      "id": "tcf_sdfbj22ogj",
+      "name": "Login WP",
       "parentId": null,
-      "createdAt": "2026-11-27T12:57:48.705Z",
-      "updatedAt": "2026-11-27T12:57:48.705Z"
+      "createdAt": "2026-12-01T13:46:06.547Z",
+      "updatedAt": "2026-12-01T13:46:06.547Z"
     }
   ],
-  "webSuites": [
-    {
-      "id": "wsuite_3v77iaqu3j",
-      "name": "Positive Login Test",
-      "description": "",
-      "testIds": [],
-      "runStrategy": "parallel",
-      "browser": "Chromium",
-      "browsers": [
-        "Chromium"
-      ],
-      "browserMode": "Headed",
-      "executionMode": "parallel",
-      "concurrency": 6,
-      "useReaAnalysis": false,
-      "createdAt": "2026-11-27T11:38:14.623Z",
-      "updatedAt": "2026-11-27T12:07:36.310Z"
-    }
-  ],
+  "webSuites": [],
   "webRuns": [
     {
-      "id": "wrun_69a4770c9b1f",
-      "testId": "wtc_kwe1bqnl67",
-      "testName": "TC-001: Valid login with student credentials redirects to success page",
-      "projectId": "wproj_3b5r2opi0w",
+      "id": "wrun_8c47ac967ab5",
+      "testId": "wtc_0tp91u2ogr",
+      "testName": "TC-003: Login with vault username and wrong password shows error",
+      "projectId": "wproj_t8jbidv3h6",
       "projectName": "Test",
       "engine": "playwright-cli",
       "browser": "Chromium",
       "executionStrategy": "Individual",
       "executionMode": "Headed",
-      "targetUrl": "https://practicetestautomation.com/practice-test-login/",
-      "status": "Stopped",
-      "durationMs": 46926,
-      "startedAt": "2026-11-27T11:37:34.066Z",
+      "targetUrl": "https://sosselfdefensetool.com/wp-login.php?wpe-login=true&itsec-hb-token=soscontrol",
+      "status": "Passed",
+      "durationMs": 55079,
+      "startedAt": "2026-12-01T13:46:34.113Z",
       "steps": [
         {
           "stepNumber": 1,
-          "action": "Open the practice test login page",
-          "status": "Failed",
-          "durationMs": 0,
+          "action": "Open login page",
+          "status": "Passed",
+          "durationMs": 3643,
           "skillUsed": "playwright-cli (Default Installed)",
-          "completedAt": "2026-11-27T11:38:20.992Z",
-          "error": "browserContext.newPage: Target page, context or browser has been closed",
-          "detail": "browserContext.newPage: Target page, context or browser has been closed"
+          "startedAt": "2026-12-01T13:47:20.658Z",
+          "attempts": 1,
+          "toolUsed": "playwright-cli open/goto",
+          "detail": "Loaded HTTP 200 — \"Log In ‹ SOS Self Defense Tool — WordPress\"",
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/1",
+          "completedAt": "2026-12-01T13:47:24.301Z",
+          "value": ""
         },
         {
           "stepNumber": 2,
-          "action": "Fill username field with student",
-          "status": "Skipped",
-          "durationMs": 0,
-          "skillUsed": "playwright-cli (Default Installed)"
+          "action": "Fill Username or Email Address",
+          "status": "Passed",
+          "durationMs": 503,
+          "skillUsed": "playwright-cli (Default Installed)",
+          "startedAt": "2026-12-01T13:47:24.301Z",
+          "attempts": 1,
+          "toolUsed": "playwright-cli fill",
+          "detail": "Filled \"#user_login\" (selector(#user_login))",
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/2",
+          "completedAt": "2026-12-01T13:47:24.804Z",
+          "value": ""
         },
         {
           "stepNumber": 3,
-          "action": "Fill password field with Password123",
-          "status": "Skipped",
-          "durationMs": 0,
-          "skillUsed": "playwright-cli (Default Installed)"
+          "action": "Fill Password",
+          "status": "Passed",
+          "durationMs": 298,
+          "skillUsed": "playwright-cli (Default Installed)",
+          "startedAt": "2026-12-01T13:47:24.804Z",
+          "attempts": 1,
+          "toolUsed": "playwright-cli fill",
+          "detail": "Filled \"#user_pass\" (selector(#user_pass))",
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/3",
+          "completedAt": "2026-12-01T13:47:25.102Z",
+          "value": ""
         },
         {
           "stepNumber": 4,
-          "action": "Click Submit button",
-          "status": "Skipped",
-          "durationMs": 0,
-          "skillUsed": "playwright-cli (Default Installed)"
+          "action": "Click Log In",
+          "status": "Passed",
+          "durationMs": 2937,
+          "skillUsed": "playwright-cli (Default Installed)",
+          "startedAt": "2026-12-01T13:47:25.103Z",
+          "attempts": 1,
+          "toolUsed": "playwright-cli click",
+          "detail": "Clicked \"#wp-submit\" (selector(#wp-submit))",
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/4",
+          "completedAt": "2026-12-01T13:47:28.040Z",
+          "value": ""
         },
         {
           "stepNumber": 5,
-          "action": "Verify URL contains logged-in-successfully",
-          "status": "Skipped",
-          "durationMs": 0,
-          "skillUsed": "playwright-cli (Default Installed)"
+          "action": "Verify error message is displayed",
+          "status": "Passed",
+          "durationMs": 163,
+          "skillUsed": "playwright-cli (Default Installed)",
+          "startedAt": "2026-12-01T13:47:28.040Z",
+          "attempts": 1,
+          "toolUsed": "playwright-cli snapshot/eval",
+          "expected": "Visible: \"ERROR\"",
+          "actual": "Found \"ERROR\" on page",
+          "detail": "Verified \"ERROR\" is visible",
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/5",
+          "completedAt": "2026-12-01T13:47:28.203Z",
+          "value": ""
+        },
+        {
+          "stepNumber": 6,
+          "action": "Verify user remains on login page",
+          "status": "Passed",
+          "durationMs": 170,
+          "skillUsed": "playwright-cli (Default Installed)",
+          "startedAt": "2026-12-01T13:47:28.203Z",
+          "attempts": 1,
+          "toolUsed": "playwright-cli snapshot/eval",
+          "expected": "URL includes \"wp-login\"",
+          "actual": "https://sosselfdefensetool.com/wp-login.php?wpe-login=true&itsec-hb-token=soscontrol",
+          "detail": "Verified URL: https://sosselfdefensetool.com/wp-login.php?wpe-login=true&itsec-hb-token=soscontrol",
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/6",
+          "completedAt": "2026-12-01T13:47:28.374Z",
+          "value": ""
         }
       ],
       "assertions": [
         {
-          "id": "tc_1_assert_1",
+          "id": "tc_3_assert_1",
           "type": "url_contains",
-          "label": "URL contains \"practicetestautomation.com/logged-in-successfully/\"",
-          "target": "practicetestautomation.com/logged-in-successfully/",
-          "expected": "practicetestautomation.com/logged-in-successfully/",
-          "actual": "browserContext.newPage: Target page, context or browser has been closed",
-          "passed": false,
-          "durationMs": 0,
-          "error": "browserContext.newPage: Target page, context or browser has been closed"
+          "label": "URL contains \"wp-login.php\"",
+          "expected": "wp-login.php",
+          "actual": "https://sosselfdefensetool.com/wp-login.php?wpe-login=true&itsec-hb-token=soscontrol",
+          "passed": true,
+          "durationMs": 5
+        },
+        {
+          "id": "tc_3_assert_2",
+          "type": "element_visible",
+          "label": "Element \"#loginform\" is visible",
+          "target": "#loginform",
+          "expected": "true",
+          "actual": "Visible (selector(#loginform))",
+          "passed": true,
+          "durationMs": 59,
+          "screenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/assert-2"
         }
       ],
       "logs": [
-        "[2026-11-27T11:37:34.066Z] Starting web execution \"TC-001: Valid login with student credentials redirects to success page\" (playwright-cli · Chromium · Headed)",
-        "[2026-11-27T11:37:34.102Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
-        "[2026-11-27T11:37:34.106Z] Launching Chromium (Headed) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T11:37:37.514Z] Stop requested by user.",
-        "[2026-11-27T11:37:43.359Z] REA list_browser_targets -> target F9EFF17F0C2B782E2D2EB0015480CE32 (https://practicetestautomation.com/practice-test-login/)",
-        "[2026-11-27T11:38:01.502Z] REA inspect_web_page -> ev_ff0100ed15bf74c941af7e10b8fb29e609f707c1b40ea24e66da578df7293538 (dom=506, a11y=265, net=0, domUrls=20)",
-        "[2026-11-27T11:38:01.503Z] REA analyze_web_bundle -> ev_6e03c5ceb71ff7420d683da7024bb18b5cb4abbed9a28236960895759118dc95 (0 endpoint candidate(s))",
-        "[2026-11-27T11:38:01.508Z] Website inspection completed: https://practicetestautomation.com/practice-test-login/ (HTTP 200, inputs=2, buttons=1, links=9, rea=connected)",
-        "[2026-11-27T11:38:01.858Z] Site Inspection: https://practicetestautomation.com/practice-test-login/ (2 inputs, 1 buttons, 9 links) · REA: Connected (list_browser_targets, inspect_web_page, analyze_web_bundle, discover_webmcp_tools)",
-        "[2026-11-27T11:38:20.991Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (5 steps, 1 assertions)",
-        "[2026-11-27T11:38:20.992Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:38:20.992Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:38:20.992Z] Browser error: browserContext.newPage: Target page, context or browser has been closed",
-        "[2026-11-27T11:38:20.992Z] Execution finished with status: Stopped (46926ms)",
-        "[2026-11-27T11:38:21.020Z] Generated HTML report (/api/reports/wrun_69a4770c9b1f/html)"
+        "[2026-12-01T13:46:34.113Z] Starting web execution \"TC-003: Login with vault username and wrong password shows error\" (playwright-cli · Chromium · Headed)",
+        "[2026-12-01T13:46:34.138Z] Processing test instructions with AI Agent: Claude Code (via Application LLM openai/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
+        "[2026-12-01T13:46:34.141Z] Launching Chromium (Headed) via chrome.exe [timeout=15000ms]...",
+        "[2026-12-01T13:46:38.453Z] Starting live browser preview stream (Chromium).",
+        "[2026-12-01T13:46:43.078Z] REA list_browser_targets -> target 6BDDB5F9EC604777409D04D8660D524F (https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol)",
+        "[2026-12-01T13:47:03.880Z] REA inspect_web_page -> ev_1866ac87058118efe0bd015d2b73e98346b1785514c8e401019eec3748a89f60 (dom=192, a11y=50, net=0, domUrls=20)",
+        "[2026-12-01T13:47:03.880Z] REA analyze_web_bundle -> ev_21c1706849297ba9c3be90e786cd9bc97e7a87ab823c86f39169280d1c9a21dd (0 endpoint candidate(s))",
+        "[2026-12-01T13:47:03.889Z] Website inspection completed: https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol (HTTP 200, inputs=4, buttons=3, links=3, rea=connected, securityRisk=high)",
+        "[2026-12-01T13:47:04.594Z] Site Inspection: https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol (4 inputs, 3 buttons, 3 links) · REA: Connected (list_browser_targets, inspect_web_page, analyze_web_bundle, discover_webmcp_tools) · Security Risk: high",
+        "[2026-12-01T13:47:20.657Z] Governance Audit: mode=strict-redact, zeroRetention=true, redactedSecrets=1, llmReceivedSecrets=false",
+        "[2026-12-01T13:47:20.657Z] Action planner: AI Agent (Claude Code · openai/nvidia/nemotron-3.5-super-vl-120b-a12b) (6 steps, 2 assertions)",
+        "[2026-12-01T13:47:20.658Z] CLI Skill selected: playwright-cli (Default Installed)",
+        "[2026-12-01T13:47:20.658Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring",
+        "[2026-12-01T13:47:20.658Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Open login page",
+        "[2026-12-01T13:47:23.172Z] Live browser preview connected (Chromium CDP screencast).",
+        "[2026-12-01T13:47:24.301Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Open login page",
+        "[2026-12-01T13:47:24.301Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Fill Username or Email Address",
+        "[2026-12-01T13:47:24.804Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill Username or Email Address",
+        "[2026-12-01T13:47:24.804Z] Step 3 START [Skill: playwright-cli (Default Installed)]: Fill Password",
+        "[2026-12-01T13:47:25.102Z] Step 3 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill Password",
+        "[2026-12-01T13:47:25.103Z] Step 4 START [Skill: playwright-cli (Default Installed)]: Click Log In",
+        "[2026-12-01T13:47:28.040Z] Step 4 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli click]: Click Log In",
+        "[2026-12-01T13:47:28.040Z] Step 5 START [Skill: playwright-cli (Default Installed)]: Verify error message is displayed",
+        "[2026-12-01T13:47:28.203Z] Step 5 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify error message is displayed",
+        "[2026-12-01T13:47:28.203Z] Step 6 START [Skill: playwright-cli (Default Installed)]: Verify user remains on login page",
+        "[2026-12-01T13:47:28.374Z] Step 6 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify user remains on login page",
+        "[2026-12-01T13:47:28.374Z] Evaluating 2 configured assertion(s)...",
+        "[2026-12-01T13:47:28.588Z] Assertion \"URL contains \"wp-login.php\"\": PASSED (Expected: wp-login.php | Actual: https://sosselfdefensetool.com/wp-login.php?wpe-login=true&itsec-hb-token=soscontrol)",
+        "[2026-12-01T13:47:28.588Z] Assertion \"Element \"#loginform\" is visible\": PASSED (Expected: true | Actual: Visible (selector(#loginform)))",
+        "[2026-12-01T13:47:29.191Z] Execution finished with status: Passed (55079ms)"
       ],
-      "console": [],
+      "console": [
+        "[log] JQMIGRATE: Migrate is installed, version 3.4.1",
+        "[error] Failed to load resource: the server responded with a status of 403 ()",
+        "[log] JQMIGRATE: Migrate is installed, version 3.4.1"
+      ],
       "errors": [
-        "browserContext.newPage: Target page, context or browser has been closed"
+        "Console error: Failed to load resource: the server responded with a status of 403 ()"
       ],
-      "skillId": "installed-claude-playwright-cli",
+      "skillId": "installed-agents-playwright-cli",
       "skillUsed": "playwright-cli (Default Installed)",
       "aiAgentId": "claude-code",
       "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "llmProvider": "openai",
+      "llmModel": "nvidia/nemotron-3.5-super-vl-120b-a12b",
       "inspectionSummary": {
         "reachable": true,
-        "finalUrl": "https://practicetestautomation.com/practice-test-login/",
+        "finalUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
         "statusCode": 200,
-        "title": "Test Login | Practice Test Automation",
-        "formsCount": 0,
-        "inputsCount": 2,
-        "buttonsCount": 1,
-        "linksCount": 9,
-        "screenshotUrl": "/api/reports/inspection-3821dc3f-b/screenshots/page"
+        "title": "Log In ‹ SOS Self Defense Tool — WordPress",
+        "formsCount": 1,
+        "inputsCount": 4,
+        "buttonsCount": 3,
+        "linksCount": 3,
+        "screenshotUrl": "/api/reports/inspection-9fdfdcd1-e/screenshots/page"
       },
       "reaAnalysis": {
         "connected": true,
-        "durationMs": 18152,
+        "durationMs": 20815,
         "toolsUsed": [
           "list_browser_targets",
           "inspect_web_page",
@@ -479,1874 +368,457 @@
           "discover_webmcp_tools"
         ],
         "evidenceIds": [
-          "ev_769e5496d3d242537dd9bfca287295b8f797968528c5a2a73c1f854f95d56a81",
-          "ev_ff0100ed15bf74c941af7e10b8fb29e609f707c1b40ea24e66da578df7293538",
-          "ev_6e03c5ceb71ff7420d683da7024bb18b5cb4abbed9a28236960895759118dc95",
-          "ev_849addd37a4081f9fce5826359b4b434d15aeff0563685f9d0738d934539e3e9"
+          "ev_fa175331d56966d49518e7dc09ceedfd6f8a4c9fac651ae678bc1e4b4806e2b9",
+          "ev_1866ac87058118efe0bd015d2b73e98346b1785514c8e401019eec3748a89f60",
+          "ev_21c1706849297ba9c3be90e786cd9bc97e7a87ab823c86f39169280d1c9a21dd",
+          "ev_3764dca904d46078f66796108c3b61b438a433cfdf6fa3c1ca4e072654c2c9dd"
         ],
-        "accessibilityNodeCount": 265,
+        "accessibilityNodeCount": 50,
         "networkRequestCount": 0,
         "endpointCandidates": [],
+        "securityAudit": {
+          "riskLevel": "high",
+          "findings": [
+            {
+              "id": "sec-sensitive-fields",
+              "severity": "info",
+              "category": "Credential Fields",
+              "source": "DOM",
+              "title": "1 sensitive/credential input field(s) detected",
+              "detail": "Observed fields: Password. Governance will tokenize any values before LLM planning and mask logs/reports.",
+              "recommendation": "Store test credentials in the Governance Credential Vault ({{VAULT_*}}) or rely on strict redaction."
+            },
+            {
+              "id": "sec-rea-exposed-tokens",
+              "severity": "high",
+              "category": "REA Exposure Scan",
+              "source": "REA",
+              "title": "REA observed 1 sensitive pattern(s) (password)",
+              "detail": "Potential token, API key, credential, or PII pattern detected in page/network/bundle inspection. Automatically redacted before AI/LLM processing.",
+              "recommendation": "Inspect endpoint URLs and client bundles for unintended secret exposure; Testora masked these values from LLM context."
+            }
+          ],
+          "sensitiveFieldsDetected": 1,
+          "passwordInputsCount": 1,
+          "exposedSecretsCount": 1,
+          "storageKeysCount": 0,
+          "redactedForLlm": true,
+          "auditedAt": "2026-12-01T13:47:03.887Z"
+        },
         "error": null
       },
-      "aiPlanSummary": "Planned 5 browser action(s) via Claude Code (grounded with Playwright DOM + REA evidence): Open the practice test login page -> Fill username field with student -> Fill password field with Password123 -> Click Submit button -> Verify URL contains logged-in-successfully",
+      "aiPlanSummary": "Planned 6 browser action(s) via Claude Code (grounded with Playwright DOM + REA evidence): Open login page -> Fill Username or Email Address -> Fill Password -> Click Log In -> Verify error message is displayed (+1 more)",
+      "governance": {
+        "mode": "strict-redact",
+        "policyEnforced": true,
+        "zeroRetentionMode": true,
+        "redactPersistentStorage": true,
+        "llmReceivedSecrets": false,
+        "llmMemoryDisabled": true,
+        "sensitiveItemsDetected": 1,
+        "sensitiveCategories": [
+          "password"
+        ],
+        "redactedCount": 1,
+        "tokensIssued": [
+          {
+            "placeholder": "{{SEC_PASSWORD_1}}",
+            "category": "password",
+            "masked": "inco••••word"
+          }
+        ],
+        "localFallbackUsed": false,
+        "reaSecurityFindingsCount": 2,
+        "auditTimestamp": "2026-12-01T13:47:20.657Z"
+      },
       "bridgeCalls": 1,
-      "completedAt": "2026-11-27T11:38:20.992Z",
+      "latestScreenshotUrl": "/api/reports/wrun_8c47ac967ab5/screenshots/assert-2",
+      "pageSnapshot": {
+        "url": "https://sosselfdefensetool.com/wp-login.php?wpe-login=true&itsec-hb-token=soscontrol",
+        "statusCode": 200,
+        "title": "Log In ‹ SOS Self Defense Tool — WordPress",
+        "contentType": "text/html",
+        "textPreview": "Log In Powered by WordPress ERROR: The username or password you entered is incorrect. Lost your password? Username or Email Address Password Remember Me Lost your password? ← Go to SOS Self Defense Tool",
+        "htmlBytes": 211
+      },
+      "completedAt": "2026-12-01T13:47:29.191Z",
       "reportFiles": {
         "htmlReady": true,
         "pdfReady": true,
         "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_69a4770c9b1f/html",
-        "pdfUrl": "/api/reports/wrun_69a4770c9b1f/pdf",
-        "generatedAt": "2026-11-27T11:38:34.445Z"
+        "htmlUrl": "/api/reports/wrun_8c47ac967ab5/html",
+        "pdfUrl": "/api/reports/wrun_8c47ac967ab5/pdf",
+        "generatedAt": "2026-12-01T13:47:33.439Z"
       }
     },
     {
-      "id": "wrun_800d219bc9d2",
-      "batchId": "wbatch_04314f8d2a5c",
-      "workerIndex": 3,
-      "testId": "wtc_2r7dzmxjm6",
-      "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "WebKit",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "http://127.0.0.1:61290/",
-      "status": "Failed",
-      "durationMs": 35133,
-      "startedAt": "2026-11-27T11:15:31.485Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Navigate to http://127.0.0.1:61290/",
-          "status": "Passed",
-          "durationMs": 1714,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:15:56.241Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Testora Demo Portal\"",
-          "screenshotUrl": "/api/reports/wrun_800d219bc9d2/screenshots/1",
-          "completedAt": "2026-11-27T11:15:57.955Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "goto http://127.0.0.1:61290/",
-          "status": "Passed",
-          "durationMs": 211,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:15:57.955Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_800d219bc9d2/screenshots/2",
-          "completedAt": "2026-11-27T11:15:58.166Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "assert_text Welcome Demo Portal",
-          "status": "Passed",
-          "durationMs": 263,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:15:58.166Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_800d219bc9d2/screenshots/3",
-          "completedAt": "2026-11-27T11:15:58.429Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Submitted\"",
-          "expected": "Submitted",
-          "actual": "Not found on page (http://127.0.0.1:61290/)",
-          "passed": false,
-          "durationMs": 6255,
-          "error": "Expected text \"Submitted\" was not visible on page.",
-          "screenshotUrl": "/api/reports/wrun_800d219bc9d2/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T11:15:31.485Z] Starting web execution \"TC-001: Verify Welcome Demo Portal renders Email and Continue\" (playwright-cli · WebKit · Headless · Worker #3)",
-        "[2026-11-27T11:15:31.585Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/audit-llm)...",
-        "[2026-11-27T11:15:31.585Z] Launching WebKit (Headless) via Playwright.exe [timeout=15000ms]...",
-        "[2026-11-27T11:15:56.232Z] Action planner: AI Agent (Claude Code · custom/audit-llm) (3 steps, 1 assertions)",
-        "[2026-11-27T11:15:56.240Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:15:56.240Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:15:56.241Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:57.955Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:57.955Z] Step 2 START [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:58.166Z] Step 2 PASSED [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:58.166Z] Step 3 START [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:15:58.429Z] Step 3 PASSED [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:15:58.430Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T11:16:05.868Z] Assertion \"Page displays \"Submitted\"\": FAILED (Expected: Submitted | Actual: Not found on page (http://127.0.0.1:61290/))",
-        "[2026-11-27T11:16:06.619Z] Execution finished with status: Failed (35133ms)",
-        "[2026-11-27T11:16:06.802Z] Generated HTML report (/api/reports/wrun_800d219bc9d2/html)"
-      ],
-      "console": [],
-      "errors": [
-        "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:61290/)\""
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "audit-llm",
-      "aiPlanSummary": "Planned 3 browser action(s) via Claude Code: Navigate to http://127.0.0.1:61290/ -> goto http://127.0.0.1:61290/ -> assert_text Welcome Demo Portal",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_800d219bc9d2/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "http://127.0.0.1:61290/",
-        "statusCode": 200,
-        "title": "Testora Demo Portal",
-        "contentType": "text/html",
-        "textPreview": "Welcome Demo Portal Email Continue Ready",
-        "htmlBytes": 44
-      },
-      "completedAt": "2026-11-27T11:16:06.619Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_800d219bc9d2/html",
-        "pdfUrl": "/api/reports/wrun_800d219bc9d2/pdf",
-        "generatedAt": "2026-11-27T11:16:23.871Z"
-      }
-    },
-    {
-      "id": "wrun_9e8bdfdae3ac",
-      "batchId": "wbatch_04314f8d2a5c",
-      "workerIndex": 2,
-      "testId": "wtc_2r7dzmxjm6",
-      "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Firefox",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "http://127.0.0.1:61290/",
-      "status": "Failed",
-      "durationMs": 60050,
-      "startedAt": "2026-11-27T11:15:31.484Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Navigate to http://127.0.0.1:61290/",
-          "status": "Passed",
-          "durationMs": 14509,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:16:05.483Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Testora Demo Portal\"",
-          "screenshotUrl": "/api/reports/wrun_9e8bdfdae3ac/screenshots/1",
-          "completedAt": "2026-11-27T11:16:19.991Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "goto http://127.0.0.1:61290/",
-          "status": "Passed",
-          "durationMs": 1647,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:16:19.992Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_9e8bdfdae3ac/screenshots/2",
-          "completedAt": "2026-11-27T11:16:21.639Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "assert_text Welcome Demo Portal",
-          "status": "Passed",
-          "durationMs": 1247,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:16:21.640Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_9e8bdfdae3ac/screenshots/3",
-          "completedAt": "2026-11-27T11:16:22.887Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Submitted\"",
-          "expected": "Submitted",
-          "actual": "Not found on page (http://127.0.0.1:61290/)",
-          "passed": false,
-          "durationMs": 6080,
-          "error": "Expected text \"Submitted\" was not visible on page.",
-          "screenshotUrl": "/api/reports/wrun_9e8bdfdae3ac/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T11:15:31.484Z] Starting web execution \"TC-001: Verify Welcome Demo Portal renders Email and Continue\" (playwright-cli · Firefox · Headless · Worker #2)",
-        "[2026-11-27T11:15:31.575Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/audit-llm)...",
-        "[2026-11-27T11:15:31.575Z] Launching Firefox (Headless) via firefox.exe [timeout=15000ms]...",
-        "[2026-11-27T11:15:56.424Z] Action planner: AI Agent (Claude Code · custom/audit-llm) (3 steps, 1 assertions)",
-        "[2026-11-27T11:15:56.424Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:15:56.424Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:16:05.483Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to http://127.0.0.1:61290/",
-        "[2026-11-27T11:16:19.991Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to http://127.0.0.1:61290/",
-        "[2026-11-27T11:16:19.992Z] Step 2 START [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:61290/",
-        "[2026-11-27T11:16:21.639Z] Step 2 PASSED [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:61290/",
-        "[2026-11-27T11:16:21.640Z] Step 3 START [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:16:22.887Z] Step 3 PASSED [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:16:22.887Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T11:16:29.014Z] Assertion \"Page displays \"Submitted\"\": FAILED (Expected: Submitted | Actual: Not found on page (http://127.0.0.1:61290/))",
-        "[2026-11-27T11:16:31.535Z] Execution finished with status: Failed (60050ms)",
-        "[2026-11-27T11:16:33.903Z] Generated HTML report (/api/reports/wrun_9e8bdfdae3ac/html)"
-      ],
-      "console": [],
-      "errors": [
-        "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:61290/)\""
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "audit-llm",
-      "aiPlanSummary": "Planned 3 browser action(s) via Claude Code: Navigate to http://127.0.0.1:61290/ -> goto http://127.0.0.1:61290/ -> assert_text Welcome Demo Portal",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_9e8bdfdae3ac/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "http://127.0.0.1:61290/",
-        "statusCode": 200,
-        "title": "Testora Demo Portal",
-        "contentType": "text/html",
-        "textPreview": "Welcome Demo Portal Email Continue Ready",
-        "htmlBytes": 42
-      },
-      "completedAt": "2026-11-27T11:16:31.535Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": false,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_9e8bdfdae3ac/html",
-        "pdfUrl": "/api/reports/wrun_9e8bdfdae3ac/pdf",
-        "generatedAt": "2026-11-27T11:16:33.902Z"
-      }
-    },
-    {
-      "id": "wrun_badd9ca23c99",
-      "batchId": "wbatch_04314f8d2a5c",
-      "workerIndex": 1,
-      "testId": "wtc_2r7dzmxjm6",
-      "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-      "projectId": "wproj_3b5r2opi0w",
+      "id": "wrun_87158870d7fd",
+      "testId": "wtest_alxrkjw529",
+      "testName": "Untitled Web Test",
+      "projectId": "wproj_t8jbidv3h6",
       "projectName": "Test",
       "engine": "playwright-cli",
       "browser": "Chromium",
       "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "http://127.0.0.1:61290/",
-      "status": "Failed",
-      "durationMs": 35058,
-      "startedAt": "2026-11-27T11:15:31.482Z",
+      "executionMode": "Headed",
+      "targetUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+      "status": "Passed",
+      "durationMs": 38580,
+      "startedAt": "2026-12-01T13:38:56.270Z",
       "steps": [
         {
           "stepNumber": 1,
-          "action": "Navigate to http://127.0.0.1:61290/",
+          "action": "Navigate to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
           "status": "Passed",
-          "durationMs": 1120,
+          "durationMs": 4611,
           "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:15:56.301Z",
+          "startedAt": "2026-12-01T13:39:29.420Z",
           "attempts": 1,
           "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Testora Demo Portal\"",
-          "screenshotUrl": "/api/reports/wrun_badd9ca23c99/screenshots/1",
-          "completedAt": "2026-11-27T11:15:57.421Z"
+          "detail": "Loaded HTTP 200 — \"Log In ‹ SOS Self Defense Tool — WordPress\"",
+          "screenshotUrl": "/api/reports/wrun_87158870d7fd/screenshots/1",
+          "completedAt": "2026-12-01T13:39:34.031Z",
+          "value": ""
         },
         {
           "stepNumber": 2,
-          "action": "goto http://127.0.0.1:61290/",
+          "action": "Verify page loads without errors",
           "status": "Passed",
           "durationMs": 168,
+          "expected": "Page loads with HTTP < 400",
           "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:15:57.421Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_badd9ca23c99/screenshots/2",
-          "completedAt": "2026-11-27T11:15:57.589Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "assert_text Welcome Demo Portal",
-          "status": "Passed",
-          "durationMs": 187,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:15:57.590Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_badd9ca23c99/screenshots/3",
-          "completedAt": "2026-11-27T11:15:57.777Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Submitted\"",
-          "expected": "Submitted",
-          "actual": "Not found on page (http://127.0.0.1:61290/)",
-          "passed": false,
-          "durationMs": 6019,
-          "error": "Expected text \"Submitted\" was not visible on page.",
-          "screenshotUrl": "/api/reports/wrun_badd9ca23c99/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T11:15:31.482Z] Starting web execution \"TC-001: Verify Welcome Demo Portal renders Email and Continue\" (playwright-cli · Chromium · Headless · Worker #1)",
-        "[2026-11-27T11:15:31.578Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/audit-llm)...",
-        "[2026-11-27T11:15:31.579Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T11:15:56.296Z] Action planner: AI Agent (Claude Code · custom/audit-llm) (3 steps, 1 assertions)",
-        "[2026-11-27T11:15:56.296Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:15:56.296Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:15:56.301Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:57.421Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:57.421Z] Step 2 START [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:57.589Z] Step 2 PASSED [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:61290/",
-        "[2026-11-27T11:15:57.590Z] Step 3 START [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:15:57.777Z] Step 3 PASSED [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:15:57.777Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T11:16:04.010Z] Assertion \"Page displays \"Submitted\"\": FAILED (Expected: Submitted | Actual: Not found on page (http://127.0.0.1:61290/))",
-        "[2026-11-27T11:16:06.542Z] Execution finished with status: Failed (35058ms)",
-        "[2026-11-27T11:16:06.702Z] Generated HTML report (/api/reports/wrun_badd9ca23c99/html)"
-      ],
-      "console": [],
-      "errors": [
-        "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:61290/)\""
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "audit-llm",
-      "aiPlanSummary": "Planned 3 browser action(s) via Claude Code: Navigate to http://127.0.0.1:61290/ -> goto http://127.0.0.1:61290/ -> assert_text Welcome Demo Portal",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_badd9ca23c99/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "http://127.0.0.1:61290/",
-        "statusCode": 200,
-        "title": "Testora Demo Portal",
-        "contentType": "text/html",
-        "textPreview": "Welcome Demo Portal Email Continue Ready",
-        "htmlBytes": 42
-      },
-      "completedAt": "2026-11-27T11:16:06.542Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_badd9ca23c99/html",
-        "pdfUrl": "/api/reports/wrun_badd9ca23c99/pdf",
-        "generatedAt": "2026-11-27T11:16:24.796Z"
-      }
-    },
-    {
-      "id": "wrun_cf6c41491252",
-      "batchId": "wbatch_84e068b1d998",
-      "workerIndex": 3,
-      "testId": "wtc_3293h8us1x",
-      "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "WebKit",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "http://127.0.0.1:50335/",
-      "status": "Failed",
-      "durationMs": 37055,
-      "startedAt": "2026-11-27T11:13:22.622Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Navigate to http://127.0.0.1:50335/",
-          "status": "Passed",
-          "durationMs": 1764,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:13:47.496Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Testora Demo Portal\"",
-          "screenshotUrl": "/api/reports/wrun_cf6c41491252/screenshots/1",
-          "completedAt": "2026-11-27T11:13:49.261Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "goto http://127.0.0.1:50335/",
-          "status": "Passed",
-          "durationMs": 678,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:13:49.261Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_cf6c41491252/screenshots/2",
-          "completedAt": "2026-11-27T11:13:49.939Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "assert_text Welcome Demo Portal",
-          "status": "Passed",
-          "durationMs": 1214,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:13:49.939Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_cf6c41491252/screenshots/3",
-          "completedAt": "2026-11-27T11:13:51.153Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Submitted\"",
-          "expected": "Submitted",
-          "actual": "Not found on page (http://127.0.0.1:50335/)",
-          "passed": false,
-          "durationMs": 6240,
-          "error": "Expected text \"Submitted\" was not visible on page.",
-          "screenshotUrl": "/api/reports/wrun_cf6c41491252/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T11:13:22.622Z] Starting web execution \"TC-001: Verify Welcome Demo Portal renders Email and Continue\" (playwright-cli · WebKit · Headless · Worker #3)",
-        "[2026-11-27T11:13:22.682Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/audit-llm)...",
-        "[2026-11-27T11:13:22.685Z] Launching WebKit (Headless) via Playwright.exe [timeout=15000ms]...",
-        "[2026-11-27T11:13:47.480Z] Action planner: AI Agent (Claude Code · custom/audit-llm) (3 steps, 1 assertions)",
-        "[2026-11-27T11:13:47.494Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:13:47.494Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:13:47.496Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:49.261Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:49.261Z] Step 2 START [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:49.939Z] Step 2 PASSED [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:49.939Z] Step 3 START [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:13:51.153Z] Step 3 PASSED [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:13:51.154Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T11:13:59.089Z] Assertion \"Page displays \"Submitted\"\": FAILED (Expected: Submitted | Actual: Not found on page (http://127.0.0.1:50335/))",
-        "[2026-11-27T11:13:59.678Z] Execution finished with status: Failed (37055ms)",
-        "[2026-11-27T11:13:59.848Z] Generated HTML report (/api/reports/wrun_cf6c41491252/html)"
-      ],
-      "console": [],
-      "errors": [
-        "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:50335/)\""
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "audit-llm",
-      "aiPlanSummary": "Planned 3 browser action(s) via Claude Code: Navigate to http://127.0.0.1:50335/ -> goto http://127.0.0.1:50335/ -> assert_text Welcome Demo Portal",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_cf6c41491252/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "http://127.0.0.1:50335/",
-        "statusCode": 200,
-        "title": "Testora Demo Portal",
-        "contentType": "text/html",
-        "textPreview": "Welcome Demo Portal Email Continue Ready",
-        "htmlBytes": 44
-      },
-      "completedAt": "2026-11-27T11:13:59.678Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_cf6c41491252/html",
-        "pdfUrl": "/api/reports/wrun_cf6c41491252/pdf",
-        "generatedAt": "2026-11-27T11:14:17.862Z"
-      }
-    },
-    {
-      "id": "wrun_9735a36ef6d6",
-      "batchId": "wbatch_84e068b1d998",
-      "workerIndex": 2,
-      "testId": "wtc_3293h8us1x",
-      "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Firefox",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "http://127.0.0.1:50335/",
-      "status": "Failed",
-      "durationMs": 64644,
-      "startedAt": "2026-11-27T11:13:22.620Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Navigate to http://127.0.0.1:50335/",
-          "status": "Passed",
-          "durationMs": 5504,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:14:13.507Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Testora Demo Portal\"",
-          "screenshotUrl": "/api/reports/wrun_9735a36ef6d6/screenshots/1",
-          "completedAt": "2026-11-27T11:14:19.011Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "goto http://127.0.0.1:50335/",
-          "status": "Passed",
-          "durationMs": 248,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:14:19.011Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_9735a36ef6d6/screenshots/2",
-          "completedAt": "2026-11-27T11:14:19.259Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "assert_text Welcome Demo Portal",
-          "status": "Passed",
-          "durationMs": 319,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:14:19.259Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_9735a36ef6d6/screenshots/3",
-          "completedAt": "2026-11-27T11:14:19.578Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Submitted\"",
-          "expected": "Submitted",
-          "actual": "Not found on page (http://127.0.0.1:50335/)",
-          "passed": false,
-          "durationMs": 6023,
-          "error": "Expected text \"Submitted\" was not visible on page.",
-          "screenshotUrl": "/api/reports/wrun_9735a36ef6d6/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T11:13:22.620Z] Starting web execution \"TC-001: Verify Welcome Demo Portal renders Email and Continue\" (playwright-cli · Firefox · Headless · Worker #2)",
-        "[2026-11-27T11:13:22.735Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/audit-llm)...",
-        "[2026-11-27T11:13:22.735Z] Launching Firefox (Headless) via firefox.exe [timeout=15000ms]...",
-        "[2026-11-27T11:13:47.763Z] Action planner: AI Agent (Claude Code · custom/audit-llm) (3 steps, 1 assertions)",
-        "[2026-11-27T11:13:47.763Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:13:47.763Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:14:13.507Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to http://127.0.0.1:50335/",
-        "[2026-11-27T11:14:19.011Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to http://127.0.0.1:50335/",
-        "[2026-11-27T11:14:19.011Z] Step 2 START [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:50335/",
-        "[2026-11-27T11:14:19.259Z] Step 2 PASSED [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:50335/",
-        "[2026-11-27T11:14:19.259Z] Step 3 START [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:14:19.578Z] Step 3 PASSED [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:14:19.578Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T11:14:25.674Z] Assertion \"Page displays \"Submitted\"\": FAILED (Expected: Submitted | Actual: Not found on page (http://127.0.0.1:50335/))",
-        "[2026-11-27T11:14:27.265Z] Execution finished with status: Failed (64644ms)",
-        "[2026-11-27T11:14:27.275Z] Generated HTML report (/api/reports/wrun_9735a36ef6d6/html)"
-      ],
-      "console": [],
-      "errors": [
-        "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:50335/)\""
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "audit-llm",
-      "aiPlanSummary": "Planned 3 browser action(s) via Claude Code: Navigate to http://127.0.0.1:50335/ -> goto http://127.0.0.1:50335/ -> assert_text Welcome Demo Portal",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_9735a36ef6d6/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "http://127.0.0.1:50335/",
-        "statusCode": 200,
-        "title": "Testora Demo Portal",
-        "contentType": "text/html",
-        "textPreview": "Welcome Demo Portal Email Continue Ready",
-        "htmlBytes": 42
-      },
-      "completedAt": "2026-11-27T11:14:27.265Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": false,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_9735a36ef6d6/html",
-        "pdfUrl": "/api/reports/wrun_9735a36ef6d6/pdf",
-        "generatedAt": "2026-11-27T11:14:27.275Z"
-      }
-    },
-    {
-      "id": "wrun_9c5d08dcc64d",
-      "batchId": "wbatch_84e068b1d998",
-      "workerIndex": 1,
-      "testId": "wtc_3293h8us1x",
-      "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Chromium",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "http://127.0.0.1:50335/",
-      "status": "Failed",
-      "durationMs": 35472,
-      "startedAt": "2026-11-27T11:13:22.613Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Navigate to http://127.0.0.1:50335/",
-          "status": "Passed",
-          "durationMs": 1043,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:13:47.720Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Testora Demo Portal\"",
-          "screenshotUrl": "/api/reports/wrun_9c5d08dcc64d/screenshots/1",
-          "completedAt": "2026-11-27T11:13:48.763Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "goto http://127.0.0.1:50335/",
-          "status": "Passed",
-          "durationMs": 163,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:13:48.764Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_9c5d08dcc64d/screenshots/2",
-          "completedAt": "2026-11-27T11:13:48.927Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "assert_text Welcome Demo Portal",
-          "status": "Passed",
-          "durationMs": 193,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T11:13:48.927Z",
-          "attempts": 1,
-          "screenshotUrl": "/api/reports/wrun_9c5d08dcc64d/screenshots/3",
-          "completedAt": "2026-11-27T11:13:49.121Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Submitted\"",
-          "expected": "Submitted",
-          "actual": "Not found on page (http://127.0.0.1:50335/)",
-          "passed": false,
-          "durationMs": 6201,
-          "error": "Expected text \"Submitted\" was not visible on page.",
-          "screenshotUrl": "/api/reports/wrun_9c5d08dcc64d/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T11:13:22.613Z] Starting web execution \"TC-001: Verify Welcome Demo Portal renders Email and Continue\" (playwright-cli · Chromium · Headless · Worker #1)",
-        "[2026-11-27T11:13:22.726Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/audit-llm)...",
-        "[2026-11-27T11:13:22.726Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T11:13:47.718Z] Action planner: AI Agent (Claude Code · custom/audit-llm) (3 steps, 1 assertions)",
-        "[2026-11-27T11:13:47.719Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T11:13:47.719Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T11:13:47.720Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:48.763Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:48.764Z] Step 2 START [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:48.927Z] Step 2 PASSED [Skill: playwright-cli (Default Installed)]: goto http://127.0.0.1:50335/",
-        "[2026-11-27T11:13:48.927Z] Step 3 START [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:13:49.121Z] Step 3 PASSED [Skill: playwright-cli (Default Installed)]: assert_text Welcome Demo Portal",
-        "[2026-11-27T11:13:49.121Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T11:13:55.566Z] Assertion \"Page displays \"Submitted\"\": FAILED (Expected: Submitted | Actual: Not found on page (http://127.0.0.1:50335/))",
-        "[2026-11-27T11:13:58.090Z] Execution finished with status: Failed (35472ms)",
-        "[2026-11-27T11:13:58.248Z] Generated HTML report (/api/reports/wrun_9c5d08dcc64d/html)"
-      ],
-      "console": [],
-      "errors": [
-        "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:50335/)\""
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "audit-llm",
-      "aiPlanSummary": "Planned 3 browser action(s) via Claude Code: Navigate to http://127.0.0.1:50335/ -> goto http://127.0.0.1:50335/ -> assert_text Welcome Demo Portal",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_9c5d08dcc64d/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "http://127.0.0.1:50335/",
-        "statusCode": 200,
-        "title": "Testora Demo Portal",
-        "contentType": "text/html",
-        "textPreview": "Welcome Demo Portal Email Continue Ready",
-        "htmlBytes": 42
-      },
-      "completedAt": "2026-11-27T11:13:58.090Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_9c5d08dcc64d/html",
-        "pdfUrl": "/api/reports/wrun_9c5d08dcc64d/pdf",
-        "generatedAt": "2026-11-27T11:14:17.970Z"
-      }
-    },
-    {
-      "id": "wrun_5f6e4297866a",
-      "batchId": "wbatch_4df098a8b5fb",
-      "workerIndex": 3,
-      "testId": "wtest_fe05jy0syt",
-      "testName": "TC-001: Positive login with valid credentials redirects to success page",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Chromium",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "https://practicetestautomation.com/practice-test-login/",
-      "status": "Failed",
-      "durationMs": 92154,
-      "startedAt": "2026-11-27T10:51:40.165Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Open https://practicetestautomation.com/practice-test-login/",
-          "status": "Passed",
-          "durationMs": 5485,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:15.279Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Test Login | Practice Test Automation\"",
-          "screenshotUrl": "/api/reports/wrun_5f6e4297866a/screenshots/1",
-          "completedAt": "2026-11-27T10:52:20.764Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "Fill #username with student",
-          "status": "Passed",
-          "durationMs": 1562,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:20.764Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#username\" (selector(#username))",
-          "screenshotUrl": "/api/reports/wrun_5f6e4297866a/screenshots/2",
-          "completedAt": "2026-11-27T10:52:22.326Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "Fill #password with Password123",
-          "status": "Passed",
-          "durationMs": 702,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:22.327Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#password\" (selector(#password))",
-          "screenshotUrl": "/api/reports/wrun_5f6e4297866a/screenshots/3",
-          "completedAt": "2026-11-27T10:52:23.029Z"
-        },
-        {
-          "stepNumber": 4,
-          "action": "Click #submit",
-          "status": "Failed",
-          "durationMs": 48754,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:23.030Z",
-          "attempts": 3,
-          "toolUsed": "playwright-cli click",
-          "screenshotUrl": "/api/reports/wrun_5f6e4297866a/screenshots/4",
-          "completedAt": "2026-11-27T10:53:11.784Z",
-          "error": "Timed out after 15000ms waiting for target element.",
-          "detail": "Timed out after 15000ms waiting for target element."
-        },
-        {
-          "stepNumber": 5,
-          "action": "Verify URL contains practicetestautomation.com/logged-in-successfully/",
-          "status": "Skipped",
-          "durationMs": 0,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "detail": "Skipped after earlier failure."
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_1_assert_1",
-          "type": "url_contains",
-          "label": "URL contains \"practicetestautomation.com/logged-in-successfully/\"",
-          "target": "practicetestautomation.com/logged-in-successfully/",
-          "expected": "practicetestautomation.com/logged-in-successfully/",
-          "actual": "Skipped because a preceding test step failed",
-          "passed": false,
-          "durationMs": 0,
-          "error": "Skipped after step failure"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T10:51:40.165Z] Starting web execution \"TC-001: Positive login with valid credentials redirects to success page\" (playwright-cli · Chromium · Headless · Worker #3)",
-        "[2026-11-27T10:51:40.190Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
-        "[2026-11-27T10:51:40.191Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T10:52:15.263Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (5 steps, 1 assertions)",
-        "[2026-11-27T10:52:15.278Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T10:52:15.278Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T10:52:15.279Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Open https://practicetestautomation.com/practice-test-login/",
-        "[2026-11-27T10:52:20.764Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Open https://practicetestautomation.com/practice-test-login/",
-        "[2026-11-27T10:52:20.764Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Fill #username with student",
-        "[2026-11-27T10:52:22.326Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill #username with student",
-        "[2026-11-27T10:52:22.327Z] Step 3 START [Skill: playwright-cli (Default Installed)]: Fill #password with Password123",
-        "[2026-11-27T10:52:23.029Z] Step 3 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill #password with Password123",
-        "[2026-11-27T10:52:23.030Z] Step 4 START [Skill: playwright-cli (Default Installed)]: Click #submit",
-        "[2026-11-27T10:52:38.645Z] Step 4 investigation: Live state at failure: URL=\"\", title=\"\", visibleOverlays=0, visibleButtons=[], visibleInputs=[]",
-        "[2026-11-27T10:52:38.645Z] Step 4 recovery (RETRY): Waited for page settle and scrolled viewport before retrying.",
-        "[2026-11-27T10:52:55.801Z] Step 4 investigation: Live state at failure: URL=\"https://practicetestautomation.com/logged-in-successfully/\", title=\"Logged In Successfully | Practice Test Automation\", visibleOverlays=0, visibleButtons=[], visibleInputs=[]",
-        "[2026-11-27T10:52:55.801Z] Step 4 recovery (RETRY): Waited for page settle and scrolled viewport before retrying.",
-        "[2026-11-27T10:53:11.681Z] Step 4 investigation: Live state at failure: URL=\"https://practicetestautomation.com/logged-in-successfully/\", title=\"Logged In Successfully | Practice Test Automation\", visibleOverlays=0, visibleButtons=[], visibleInputs=[]",
-        "[2026-11-27T10:53:11.681Z] Step 4 recovery (RETRY): Waited for page settle and scrolled viewport before retrying.",
-        "[2026-11-27T10:53:11.784Z] Step 4 FAILED [Skill: playwright-cli (Default Installed) · playwright-cli click]: Timed out after 15000ms waiting for target element.",
-        "[2026-11-27T10:53:12.319Z] Execution finished with status: Failed (92154ms)",
-        "[2026-11-27T10:53:12.333Z] Generated HTML report (/api/reports/wrun_5f6e4297866a/html)"
-      ],
-      "console": [
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1",
-        "[info] Slow network is detected. See https://www.chromestatus.com/feature/5636954674692096 for more details. Fallback font will be used while loading: https://fonts.gstatic.com/s/lato/v25/S6uyw4BMUTPHjx4wXg.woff2",
-        "[info] Slow network is detected. See https://www.chromestatus.com/feature/5636954674692096 for more details. Fallback font will be used while loading: https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh50XSwiPGQ.woff2",
-        "[verbose] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o",
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1"
-      ],
-      "errors": [
-        "Step 4: Timed out after 15000ms waiting for target element."
-      ],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "aiPlanSummary": "Planned 5 browser action(s) via Claude Code: Open https://practicetestautomation.com/practice-test-login/ -> Fill #username with student -> Fill #password with Password123 -> Click #submit -> Verify URL contains practicetestautomation.com/logged-in-successfully/",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_5f6e4297866a/screenshots/4",
-      "pageSnapshot": {
-        "url": "https://practicetestautomation.com/practice-test-login/",
-        "statusCode": 200,
-        "title": "Test Login | Practice Test Automation",
-        "contentType": "text/html",
-        "textPreview": "Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Test login This is a simple Login page. Students can use this page to practice writing simple positive and negative LogIn tests. Login functionality is something that most of the test automation engineers need to automate. Use next credentials to execute Login: Username: student Password: Password123 Username Password Submit Your username is invalid! Test case 1: Positive LogIn test Open page Type username student into Username field Type password Password123 into Password field Push Submit button Verify new page U",
-        "htmlBytes": 1379
-      },
-      "recoveryHistory": [
-        {
-          "stepNumber": 4,
-          "attempt": 1,
-          "issue": "locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#submit').first()\u001b[22m\n\u001b[2m    - locator resolved to <button id=\"submit\" class=\"btn\">Submit</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    ",
-          "investigation": "Live state at failure: URL=\"\", title=\"\", visibleOverlays=0, visibleButtons=[], visibleInputs=[]",
-          "recoveryAction": "Waited for page settle and scrolled viewport before retrying.",
-          "recovered": true,
-          "timestamp": "2026-11-27T10:52:38.645Z"
-        },
-        {
-          "stepNumber": 4,
-          "attempt": 2,
-          "issue": "Timed out after 15000ms waiting for target element.",
-          "investigation": "Live state at failure: URL=\"https://practicetestautomation.com/logged-in-successfully/\", title=\"Logged In Successfully | Practice Test Automation\", visibleOverlays=0, visibleButtons=[], visibleInputs=[]",
-          "recoveryAction": "Waited for page settle and scrolled viewport before retrying.",
-          "recovered": true,
-          "timestamp": "2026-11-27T10:52:55.801Z"
-        },
-        {
-          "stepNumber": 4,
-          "attempt": 3,
-          "issue": "Timed out after 15000ms waiting for target element.",
-          "investigation": "Live state at failure: URL=\"https://practicetestautomation.com/logged-in-successfully/\", title=\"Logged In Successfully | Practice Test Automation\", visibleOverlays=0, visibleButtons=[], visibleInputs=[]",
-          "recoveryAction": "Waited for page settle and scrolled viewport before retrying.",
-          "recovered": true,
-          "timestamp": "2026-11-27T10:53:11.681Z"
-        }
-      ],
-      "completedAt": "2026-11-27T10:53:12.319Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": false,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_5f6e4297866a/html",
-        "pdfUrl": "/api/reports/wrun_5f6e4297866a/pdf",
-        "generatedAt": "2026-11-27T10:53:12.333Z"
-      }
-    },
-    {
-      "id": "wrun_d33562c9f29b",
-      "batchId": "wbatch_4df098a8b5fb",
-      "workerIndex": 1,
-      "testId": "wtest_mu05xh0syy",
-      "testName": "TC-002: Positive login with valid credentials displays success confirmation text",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Chromium",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "https://practicetestautomation.com/logged-in-successfully/",
-      "status": "Passed",
-      "durationMs": 42594,
-      "startedAt": "2026-11-27T10:51:39.165Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Open the practice test login page",
-          "status": "Passed",
-          "durationMs": 6518,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:06.585Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Test Login | Practice Test Automation\"",
-          "screenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/1",
-          "completedAt": "2026-11-27T10:52:13.103Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "Fill username field with student",
-          "status": "Passed",
-          "durationMs": 1111,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:13.103Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#username\" (selector(#username))",
-          "screenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/2",
-          "completedAt": "2026-11-27T10:52:14.214Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "Fill password field with Password123",
-          "status": "Passed",
-          "durationMs": 667,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:14.214Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#password\" (selector(#password))",
-          "screenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/3",
-          "completedAt": "2026-11-27T10:52:14.881Z"
-        },
-        {
-          "stepNumber": 4,
-          "action": "Click submit button",
-          "status": "Passed",
-          "durationMs": 3694,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:14.882Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli click",
-          "detail": "Clicked \"#submit\" (selector(#submit))",
-          "screenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/4",
-          "completedAt": "2026-11-27T10:52:18.576Z"
-        },
-        {
-          "stepNumber": 5,
-          "action": "Verify Congratulations text is visible",
-          "status": "Passed",
-          "durationMs": 302,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:52:18.577Z",
+          "startedAt": "2026-12-01T13:39:34.031Z",
           "attempts": 1,
           "toolUsed": "playwright-cli snapshot/eval",
-          "expected": "Visible: \"Congratulations\"",
-          "actual": "Found \"Congratulations\" on page",
-          "detail": "Verified \"Congratulations\" is visible",
-          "screenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/5",
-          "completedAt": "2026-11-27T10:52:18.878Z"
+          "actual": "Loaded \"Log In ‹ SOS Self Defense Tool — WordPress\" (HTTP 200)",
+          "detail": "Page loaded (Log In ‹ SOS Self Defense Tool — WordPress)",
+          "screenshotUrl": "/api/reports/wrun_87158870d7fd/screenshots/2",
+          "completedAt": "2026-12-01T13:39:34.200Z",
+          "value": ""
         }
       ],
-      "assertions": [
-        {
-          "id": "tc_2_assert_1",
-          "type": "text_visible",
-          "label": "Page displays \"Congratulations\"",
-          "target": "Congratulations",
-          "expected": "Congratulations",
-          "actual": "Visible on page (Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Logged In Successfully Congratulations student. You successf)",
-          "passed": true,
-          "durationMs": 55,
-          "screenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/assert-1"
-        }
-      ],
+      "assertions": [],
       "logs": [
-        "[2026-11-27T10:51:39.165Z] Starting web execution \"TC-002: Positive login with valid credentials displays success confirmation text\" (playwright-cli · Chromium · Headless · Worker #1)",
-        "[2026-11-27T10:51:39.587Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
-        "[2026-11-27T10:51:39.588Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T10:52:06.571Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (5 steps, 1 assertions)",
-        "[2026-11-27T10:52:06.571Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T10:52:06.571Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T10:52:06.585Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Open the practice test login page",
-        "[2026-11-27T10:52:13.103Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Open the practice test login page",
-        "[2026-11-27T10:52:13.103Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Fill username field with student",
-        "[2026-11-27T10:52:14.214Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill username field with student",
-        "[2026-11-27T10:52:14.214Z] Step 3 START [Skill: playwright-cli (Default Installed)]: Fill password field with Password123",
-        "[2026-11-27T10:52:14.881Z] Step 3 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill password field with Password123",
-        "[2026-11-27T10:52:14.882Z] Step 4 START [Skill: playwright-cli (Default Installed)]: Click submit button",
-        "[2026-11-27T10:52:18.576Z] Step 4 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli click]: Click submit button",
-        "[2026-11-27T10:52:18.577Z] Step 5 START [Skill: playwright-cli (Default Installed)]: Verify Congratulations text is visible",
-        "[2026-11-27T10:52:18.878Z] Step 5 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify Congratulations text is visible",
-        "[2026-11-27T10:52:18.879Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T10:52:19.245Z] Assertion \"Page displays \"Congratulations\"\": PASSED (Expected: Congratulations | Actual: Visible on page (Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Logged In Successfully Congratulations student. You successf))",
-        "[2026-11-27T10:52:21.759Z] Execution finished with status: Passed (42594ms)",
-        "[2026-11-27T10:52:21.951Z] Generated HTML report (/api/reports/wrun_d33562c9f29b/html)"
+        "[2026-12-01T13:38:56.270Z] Starting web execution \"Untitled Web Test\" (playwright-cli · Chromium · Headed)",
+        "[2026-12-01T13:38:56.315Z] Processing test instructions with AI Agent: Claude Code (via Application LLM openai/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
+        "[2026-12-01T13:38:56.322Z] Launching Chromium (Headed) via chrome.exe [timeout=15000ms]...",
+        "[2026-12-01T13:39:01.983Z] Starting live browser preview stream (Chromium).",
+        "[2026-12-01T13:39:06.878Z] REA list_browser_targets -> target B144FF4F5BCA3A5A588EDA71848D0422 (https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol)",
+        "[2026-12-01T13:39:28.890Z] REA inspect_web_page -> ev_b5aade4deea68e223d2855127e19d07579a7cf42cfe05d39a7a70ae2732fe269 (dom=192, a11y=50, net=0, domUrls=20)",
+        "[2026-12-01T13:39:28.907Z] Website inspection completed: https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol (HTTP 200, inputs=4, buttons=3, links=3, rea=connected, securityRisk=high)",
+        "[2026-12-01T13:39:29.414Z] Site Inspection: https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol (4 inputs, 3 buttons, 3 links) · REA: Connected (list_browser_targets, inspect_web_page, discover_webmcp_tools) · Security Risk: high",
+        "[2026-12-01T13:39:29.418Z] Governance Audit: mode=strict-redact, zeroRetention=true, redactedSecrets=0, llmReceivedSecrets=false",
+        "[2026-12-01T13:39:29.418Z] Action planner: Natural-language parser (2 steps)",
+        "[2026-12-01T13:39:29.419Z] CLI Skill selected: playwright-cli (Default Installed)",
+        "[2026-12-01T13:39:29.419Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring",
+        "[2026-12-01T13:39:29.420Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "[2026-12-01T13:39:32.496Z] Live browser preview connected (Chromium CDP screencast).",
+        "[2026-12-01T13:39:34.031Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "[2026-12-01T13:39:34.031Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Verify page loads without errors",
+        "[2026-12-01T13:39:34.200Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify page loads without errors",
+        "[2026-12-01T13:39:34.851Z] Execution finished with status: Passed (38580ms)"
       ],
       "console": [
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1",
-        "[verbose] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o",
         "[log] JQMIGRATE: Migrate is installed, version 3.4.1"
       ],
       "errors": [],
-      "skillId": "installed-claude-playwright-cli",
+      "skillId": "installed-agents-playwright-cli",
       "skillUsed": "playwright-cli (Default Installed)",
       "aiAgentId": "claude-code",
       "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "aiPlanSummary": "Planned 5 browser action(s) via Claude Code: Open the practice test login page -> Fill username field with student -> Fill password field with Password123 -> Click submit button -> Verify Congratulations text is visible",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "https://practicetestautomation.com/logged-in-successfully/",
+      "llmProvider": "openai",
+      "llmModel": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "inspectionSummary": {
+        "reachable": true,
+        "finalUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
         "statusCode": 200,
-        "title": "Logged In Successfully | Practice Test Automation",
-        "contentType": "text/html",
-        "textPreview": "Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Logged In Successfully Congratulations student. You successfully logged in! Log out © Copyright 2020 Practice Test Automation. All rights reserved | Privacy Policy",
-        "htmlBytes": 247
+        "title": "Log In ‹ SOS Self Defense Tool — WordPress",
+        "formsCount": 1,
+        "inputsCount": 4,
+        "buttonsCount": 3,
+        "linksCount": 3,
+        "screenshotUrl": "/api/reports/inspection-5e7c7f44-b/screenshots/page"
       },
-      "completedAt": "2026-11-27T10:52:21.759Z",
+      "reaAnalysis": {
+        "connected": true,
+        "durationMs": 22169,
+        "toolsUsed": [
+          "list_browser_targets",
+          "inspect_web_page",
+          "discover_webmcp_tools"
+        ],
+        "evidenceIds": [
+          "ev_34a91ab9131efee293f43d85dce336b930d3a14a100c815ac601fa1c763eddc6",
+          "ev_b5aade4deea68e223d2855127e19d07579a7cf42cfe05d39a7a70ae2732fe269",
+          "ev_f13864eaeb5e1004f18d483eeda4c88aedd23c7d480400a6500352b25a2d1659"
+        ],
+        "accessibilityNodeCount": 50,
+        "networkRequestCount": 0,
+        "endpointCandidates": [],
+        "securityAudit": {
+          "riskLevel": "high",
+          "findings": [
+            {
+              "id": "sec-sensitive-fields",
+              "severity": "info",
+              "category": "Credential Fields",
+              "source": "DOM",
+              "title": "1 sensitive/credential input field(s) detected",
+              "detail": "Observed fields: Password. Governance will tokenize any values before LLM planning and mask logs/reports.",
+              "recommendation": "Store test credentials in the Governance Credential Vault ({{VAULT_*}}) or rely on strict redaction."
+            },
+            {
+              "id": "sec-rea-exposed-tokens",
+              "severity": "high",
+              "category": "REA Exposure Scan",
+              "source": "REA",
+              "title": "REA observed 1 sensitive pattern(s) (password)",
+              "detail": "Potential token, API key, credential, or PII pattern detected in page/network/bundle inspection. Automatically redacted before AI/LLM processing.",
+              "recommendation": "Inspect endpoint URLs and client bundles for unintended secret exposure; Testora masked these values from LLM context."
+            }
+          ],
+          "sensitiveFieldsDetected": 1,
+          "passwordInputsCount": 1,
+          "exposedSecretsCount": 1,
+          "storageKeysCount": 0,
+          "redactedForLlm": true,
+          "auditedAt": "2026-12-01T13:39:28.902Z"
+        },
+        "error": null
+      },
+      "aiPlanSummary": "Navigates directly to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol and verifies availability.",
+      "governance": {
+        "mode": "strict-redact",
+        "policyEnforced": true,
+        "zeroRetentionMode": true,
+        "redactPersistentStorage": true,
+        "llmReceivedSecrets": false,
+        "llmMemoryDisabled": true,
+        "sensitiveItemsDetected": 0,
+        "sensitiveCategories": [],
+        "redactedCount": 0,
+        "tokensIssued": [],
+        "localFallbackUsed": false,
+        "reaSecurityFindingsCount": 2,
+        "auditTimestamp": "2026-12-01T13:39:29.418Z"
+      },
+      "latestScreenshotUrl": "/api/reports/wrun_87158870d7fd/screenshots/2",
+      "pageSnapshot": {
+        "url": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "statusCode": 200,
+        "title": "Log In ‹ SOS Self Defense Tool — WordPress",
+        "contentType": "text/html",
+        "textPreview": "Log In Powered by WordPress Username or Email Address Password Remember Me Lost your password? ← Go to SOS Self Defense Tool",
+        "htmlBytes": 132
+      },
+      "completedAt": "2026-12-01T13:39:34.851Z",
       "reportFiles": {
         "htmlReady": true,
         "pdfReady": true,
         "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_d33562c9f29b/html",
-        "pdfUrl": "/api/reports/wrun_d33562c9f29b/pdf",
-        "generatedAt": "2026-11-27T10:52:28.890Z"
+        "htmlUrl": "/api/reports/wrun_87158870d7fd/html",
+        "pdfUrl": "/api/reports/wrun_87158870d7fd/pdf",
+        "generatedAt": "2026-12-01T13:39:38.554Z"
       }
     },
     {
-      "id": "wrun_d7bcfb61b795",
-      "batchId": "wbatch_4df098a8b5fb",
-      "workerIndex": 3,
-      "testId": "wtest_t4j9km0syy",
-      "testName": "TC-003: Positive login with valid credentials displays Log out button",
-      "projectId": "wproj_3b5r2opi0w",
+      "id": "wrun_63c3e8b767f8",
+      "testId": "wtest_alxrkjw529",
+      "testName": "Untitled Web Test",
+      "projectId": "wproj_t8jbidv3h6",
       "projectName": "Test",
       "engine": "playwright-cli",
       "browser": "Chromium",
       "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "https://practicetestautomation.com/logged-in-successfully/",
+      "executionMode": "Headed",
+      "targetUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
       "status": "Passed",
-      "durationMs": 30518,
-      "startedAt": "2026-11-27T10:51:09.527Z",
+      "durationMs": 41156,
+      "startedAt": "2026-12-01T12:08:10.232Z",
       "steps": [
         {
           "stepNumber": 1,
-          "action": "Open the practice test login page",
+          "action": "Navigate to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
           "status": "Passed",
-          "durationMs": 2970,
+          "durationMs": 5528,
           "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:28.030Z",
+          "startedAt": "2026-12-01T12:08:44.725Z",
           "attempts": 1,
           "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Test Login | Practice Test Automation\"",
-          "screenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/1",
-          "completedAt": "2026-11-27T10:51:31.000Z"
+          "detail": "Loaded HTTP 200 — \"Log In ‹ SOS Self Defense Tool — WordPress\"",
+          "screenshotUrl": "/api/reports/wrun_63c3e8b767f8/screenshots/1",
+          "completedAt": "2026-12-01T12:08:50.253Z",
+          "value": ""
         },
         {
           "stepNumber": 2,
-          "action": "Fill username field with student",
+          "action": "Verify page loads without errors",
           "status": "Passed",
-          "durationMs": 1042,
+          "durationMs": 435,
+          "expected": "Page loads with HTTP < 400",
           "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:31.000Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#username\" (selector(#username))",
-          "screenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/2",
-          "completedAt": "2026-11-27T10:51:32.041Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "Fill password field with Password123",
-          "status": "Passed",
-          "durationMs": 1372,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:32.042Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#password\" (selector(#password))",
-          "screenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/3",
-          "completedAt": "2026-11-27T10:51:33.413Z"
-        },
-        {
-          "stepNumber": 4,
-          "action": "Click submit button",
-          "status": "Passed",
-          "durationMs": 3641,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:33.414Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli click",
-          "detail": "Clicked \"#submit\" (selector(#submit))",
-          "screenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/4",
-          "completedAt": "2026-11-27T10:51:37.055Z"
-        },
-        {
-          "stepNumber": 5,
-          "action": "Verify Log out button is displayed",
-          "status": "Passed",
-          "durationMs": 225,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:37.055Z",
+          "startedAt": "2026-12-01T12:08:50.253Z",
           "attempts": 1,
           "toolUsed": "playwright-cli snapshot/eval",
-          "expected": "Visible: \"Log out\"",
-          "actual": "Found \"Log out\" on page",
-          "detail": "Verified \"Log out\" is visible",
-          "screenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/5",
-          "completedAt": "2026-11-27T10:51:37.280Z"
+          "actual": "Loaded \"Log In ‹ SOS Self Defense Tool — WordPress\" (HTTP 200)",
+          "detail": "Page loaded (Log In ‹ SOS Self Defense Tool — WordPress)",
+          "screenshotUrl": "/api/reports/wrun_63c3e8b767f8/screenshots/2",
+          "completedAt": "2026-12-01T12:08:50.688Z",
+          "value": ""
         }
       ],
-      "assertions": [
-        {
-          "id": "tc_3_assert_1",
-          "type": "element_visible",
-          "label": "Element \"Log out\" is visible",
-          "target": "Log out",
-          "expected": "Log out",
-          "actual": "Visible (role=link(Log out))",
-          "passed": true,
-          "durationMs": 94,
-          "screenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/assert-1"
-        }
-      ],
+      "assertions": [],
       "logs": [
-        "[2026-11-27T10:51:09.527Z] Starting web execution \"TC-003: Positive login with valid credentials displays Log out button\" (playwright-cli · Chromium · Headless · Worker #3)",
-        "[2026-11-27T10:51:09.555Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
-        "[2026-11-27T10:51:09.555Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T10:51:28.025Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (5 steps, 1 assertions)",
-        "[2026-11-27T10:51:28.029Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T10:51:28.029Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T10:51:28.030Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Open the practice test login page",
-        "[2026-11-27T10:51:31.000Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Open the practice test login page",
-        "[2026-11-27T10:51:31.000Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Fill username field with student",
-        "[2026-11-27T10:51:32.041Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill username field with student",
-        "[2026-11-27T10:51:32.042Z] Step 3 START [Skill: playwright-cli (Default Installed)]: Fill password field with Password123",
-        "[2026-11-27T10:51:33.413Z] Step 3 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill password field with Password123",
-        "[2026-11-27T10:51:33.414Z] Step 4 START [Skill: playwright-cli (Default Installed)]: Click submit button",
-        "[2026-11-27T10:51:37.055Z] Step 4 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli click]: Click submit button",
-        "[2026-11-27T10:51:37.055Z] Step 5 START [Skill: playwright-cli (Default Installed)]: Verify Log out button is displayed",
-        "[2026-11-27T10:51:37.280Z] Step 5 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify Log out button is displayed",
-        "[2026-11-27T10:51:37.280Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T10:51:37.521Z] Assertion \"Element \"Log out\" is visible\": PASSED (Expected: Log out | Actual: Visible (role=link(Log out)))",
-        "[2026-11-27T10:51:40.045Z] Execution finished with status: Passed (30518ms)",
-        "[2026-11-27T10:51:40.163Z] Generated HTML report (/api/reports/wrun_d7bcfb61b795/html)"
+        "[2026-12-01T12:08:10.232Z] Starting web execution \"Untitled Web Test\" (playwright-cli · Chromium · Headed)",
+        "[2026-12-01T12:08:10.301Z] Processing test instructions with AI Agent: Claude Code (via Application LLM openai/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
+        "[2026-12-01T12:08:10.319Z] Launching Chromium (Headed) via chrome.exe [timeout=15000ms]...",
+        "[2026-12-01T12:08:16.532Z] Starting live browser preview stream (Chromium).",
+        "[2026-12-01T12:08:22.157Z] REA list_browser_targets -> target D65D92B5BD6FBDF47B1C39D651DFD6E6 (https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol)",
+        "[2026-12-01T12:08:44.161Z] REA inspect_web_page -> ev_cc664264e589829386381bfb31cee95836332b42d8f4d61f7c0432891000f999 (dom=192, a11y=50, net=0, domUrls=20)",
+        "[2026-12-01T12:08:44.172Z] Website inspection completed: https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol (HTTP 200, inputs=4, buttons=3, links=3, rea=connected, securityRisk=high)",
+        "[2026-12-01T12:08:44.701Z] Site Inspection: https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol (4 inputs, 3 buttons, 3 links) · REA: Connected (list_browser_targets, inspect_web_page, discover_webmcp_tools) · Security Risk: high",
+        "[2026-12-01T12:08:44.711Z] Governance Audit: mode=strict-redact, zeroRetention=true, redactedSecrets=0, llmReceivedSecrets=false",
+        "[2026-12-01T12:08:44.711Z] Action planner: Natural-language parser (2 steps)",
+        "[2026-12-01T12:08:44.721Z] CLI Skill selected: playwright-cli (Default Installed)",
+        "[2026-12-01T12:08:44.721Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring",
+        "[2026-12-01T12:08:44.725Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Navigate to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "[2026-12-01T12:08:48.456Z] Live browser preview connected (Chromium CDP screencast).",
+        "[2026-12-01T12:08:50.253Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Navigate to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "[2026-12-01T12:08:50.253Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Verify page loads without errors",
+        "[2026-12-01T12:08:50.688Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify page loads without errors",
+        "[2026-12-01T12:08:51.391Z] Execution finished with status: Passed (41156ms)"
       ],
       "console": [
         "[log] JQMIGRATE: Migrate is installed, version 3.4.1",
-        "[verbose] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o",
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1"
+        "[info] Autofocus processing was blocked because a document already has a focused element."
       ],
       "errors": [],
-      "skillId": "installed-claude-playwright-cli",
+      "skillId": "installed-agents-playwright-cli",
       "skillUsed": "playwright-cli (Default Installed)",
       "aiAgentId": "claude-code",
       "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "aiPlanSummary": "Planned 5 browser action(s) via Claude Code: Open the practice test login page -> Fill username field with student -> Fill password field with Password123 -> Click submit button -> Verify Log out button is displayed",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "https://practicetestautomation.com/logged-in-successfully/",
+      "llmProvider": "openai",
+      "llmModel": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "inspectionSummary": {
+        "reachable": true,
+        "finalUrl": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
         "statusCode": 200,
-        "title": "Logged In Successfully | Practice Test Automation",
-        "contentType": "text/html",
-        "textPreview": "Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Logged In Successfully Congratulations student. You successfully logged in! Log out © Copyright 2020 Practice Test Automation. All rights reserved | Privacy Policy",
-        "htmlBytes": 247
+        "title": "Log In ‹ SOS Self Defense Tool — WordPress",
+        "formsCount": 1,
+        "inputsCount": 4,
+        "buttonsCount": 3,
+        "linksCount": 3,
+        "screenshotUrl": "/api/reports/inspection-6ff5b258-c/screenshots/page"
       },
-      "completedAt": "2026-11-27T10:51:40.045Z",
+      "reaAnalysis": {
+        "connected": true,
+        "durationMs": 22022,
+        "toolsUsed": [
+          "list_browser_targets",
+          "inspect_web_page",
+          "discover_webmcp_tools"
+        ],
+        "evidenceIds": [
+          "ev_23750be8aed3f782ce7b79b5ca2d35132486fe46aae317609424e8dd4aef1abd",
+          "ev_cc664264e589829386381bfb31cee95836332b42d8f4d61f7c0432891000f999",
+          "ev_0a7647a56dba68ddb828747e3b05b5aa221f4d3429374c3ce113e4315747ef31"
+        ],
+        "accessibilityNodeCount": 50,
+        "networkRequestCount": 0,
+        "endpointCandidates": [],
+        "securityAudit": {
+          "riskLevel": "high",
+          "findings": [
+            {
+              "id": "sec-sensitive-fields",
+              "severity": "info",
+              "category": "Credential Fields",
+              "source": "DOM",
+              "title": "1 sensitive/credential input field(s) detected",
+              "detail": "Observed fields: Password. Governance will tokenize any values before LLM planning and mask logs/reports.",
+              "recommendation": "Store test credentials in the Governance Credential Vault ({{VAULT_*}}) or rely on strict redaction."
+            },
+            {
+              "id": "sec-rea-exposed-tokens",
+              "severity": "high",
+              "category": "REA Exposure Scan",
+              "source": "REA",
+              "title": "REA observed 1 sensitive pattern(s) (password)",
+              "detail": "Potential token, API key, credential, or PII pattern detected in page/network/bundle inspection. Automatically redacted before AI/LLM processing.",
+              "recommendation": "Inspect endpoint URLs and client bundles for unintended secret exposure; Testora masked these values from LLM context."
+            }
+          ],
+          "sensitiveFieldsDetected": 1,
+          "passwordInputsCount": 1,
+          "exposedSecretsCount": 1,
+          "storageKeysCount": 0,
+          "redactedForLlm": true,
+          "auditedAt": "2026-12-01T12:08:44.170Z"
+        },
+        "error": null
+      },
+      "aiPlanSummary": "Navigates directly to https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol and verifies availability.",
+      "governance": {
+        "mode": "strict-redact",
+        "policyEnforced": true,
+        "zeroRetentionMode": true,
+        "redactPersistentStorage": true,
+        "llmReceivedSecrets": false,
+        "llmMemoryDisabled": true,
+        "sensitiveItemsDetected": 0,
+        "sensitiveCategories": [],
+        "redactedCount": 0,
+        "tokensIssued": [],
+        "localFallbackUsed": false,
+        "reaSecurityFindingsCount": 2,
+        "auditTimestamp": "2026-12-01T12:08:44.711Z"
+      },
+      "latestScreenshotUrl": "/api/reports/wrun_63c3e8b767f8/screenshots/2",
+      "pageSnapshot": {
+        "url": "https://sosselfdefensetool.com/wp-login.php?itsec-hb-token=soscontrol",
+        "statusCode": 200,
+        "title": "Log In ‹ SOS Self Defense Tool — WordPress",
+        "contentType": "text/html",
+        "textPreview": "Log In Powered by WordPress Username or Email Address Password Remember Me Lost your password? ← Go to SOS Self Defense Tool",
+        "htmlBytes": 132
+      },
+      "completedAt": "2026-12-01T12:08:51.391Z",
       "reportFiles": {
         "htmlReady": true,
         "pdfReady": true,
         "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_d7bcfb61b795/html",
-        "pdfUrl": "/api/reports/wrun_d7bcfb61b795/pdf",
-        "generatedAt": "2026-11-27T10:52:12.132Z"
-      }
-    },
-    {
-      "id": "wrun_60f1130cbe6d",
-      "batchId": "wbatch_4df098a8b5fb",
-      "workerIndex": 2,
-      "testId": "wtest_4ozaew0syy",
-      "testName": "TC-004: Positive login with valid credentials changes page URL away from login page",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Chromium",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "https://practicetestautomation.com/logged-in-successfully/",
-      "status": "Passed",
-      "durationMs": 34694,
-      "startedAt": "2026-11-27T10:51:09.526Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Open the practice test login page",
-          "status": "Passed",
-          "durationMs": 2946,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:29.651Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Test Login | Practice Test Automation\"",
-          "screenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/1",
-          "completedAt": "2026-11-27T10:51:32.596Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "Fill username field with student",
-          "status": "Passed",
-          "durationMs": 1854,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:32.598Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#username\" (selector(#username))",
-          "screenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/2",
-          "completedAt": "2026-11-27T10:51:34.453Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "Fill password field with Password123",
-          "status": "Passed",
-          "durationMs": 1037,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:34.453Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#password\" (selector(#password))",
-          "screenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/3",
-          "completedAt": "2026-11-27T10:51:35.490Z"
-        },
-        {
-          "stepNumber": 4,
-          "action": "Click submit button",
-          "status": "Passed",
-          "durationMs": 4685,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:35.490Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli click",
-          "detail": "Clicked \"#submit\" (selector(#submit))",
-          "screenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/4",
-          "completedAt": "2026-11-27T10:51:40.175Z"
-        },
-        {
-          "stepNumber": 5,
-          "action": "Verify current URL contains logged-in-successfully",
-          "status": "Passed",
-          "durationMs": 1343,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:40.176Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli snapshot/eval",
-          "expected": "URL includes \"logged-in-successfully\"",
-          "actual": "https://practicetestautomation.com/logged-in-successfully/",
-          "detail": "Verified URL: https://practicetestautomation.com/logged-in-successfully/",
-          "screenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/5",
-          "completedAt": "2026-11-27T10:51:41.519Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_4_assert_1",
-          "type": "url_contains",
-          "label": "URL contains \"logged-in-successfully\"",
-          "target": "logged-in-successfully",
-          "expected": "logged-in-successfully",
-          "actual": "https://practicetestautomation.com/logged-in-successfully/",
-          "passed": true,
-          "durationMs": 5,
-          "screenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/assert-1"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T10:51:09.526Z] Starting web execution \"TC-004: Positive login with valid credentials changes page URL away from login page\" (playwright-cli · Chromium · Headless · Worker #2)",
-        "[2026-11-27T10:51:09.551Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
-        "[2026-11-27T10:51:09.551Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T10:51:29.649Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (5 steps, 1 assertions)",
-        "[2026-11-27T10:51:29.650Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T10:51:29.650Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T10:51:29.651Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Open the practice test login page",
-        "[2026-11-27T10:51:32.596Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Open the practice test login page",
-        "[2026-11-27T10:51:32.598Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Fill username field with student",
-        "[2026-11-27T10:51:34.453Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill username field with student",
-        "[2026-11-27T10:51:34.453Z] Step 3 START [Skill: playwright-cli (Default Installed)]: Fill password field with Password123",
-        "[2026-11-27T10:51:35.490Z] Step 3 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill password field with Password123",
-        "[2026-11-27T10:51:35.490Z] Step 4 START [Skill: playwright-cli (Default Installed)]: Click submit button",
-        "[2026-11-27T10:51:40.175Z] Step 4 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli click]: Click submit button",
-        "[2026-11-27T10:51:40.176Z] Step 5 START [Skill: playwright-cli (Default Installed)]: Verify current URL contains logged-in-successfully",
-        "[2026-11-27T10:51:41.519Z] Step 5 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify current URL contains logged-in-successfully",
-        "[2026-11-27T10:51:41.519Z] Evaluating 1 configured assertion(s)...",
-        "[2026-11-27T10:51:41.661Z] Assertion \"URL contains \"logged-in-successfully\"\": PASSED (Expected: logged-in-successfully | Actual: https://practicetestautomation.com/logged-in-successfully/)",
-        "[2026-11-27T10:51:44.221Z] Execution finished with status: Passed (34694ms)",
-        "[2026-11-27T10:51:44.393Z] Generated HTML report (/api/reports/wrun_60f1130cbe6d/html)"
-      ],
-      "console": [
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1",
-        "[verbose] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o",
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1"
-      ],
-      "errors": [],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "aiPlanSummary": "Planned 5 browser action(s) via Claude Code: Open the practice test login page -> Fill username field with student -> Fill password field with Password123 -> Click submit button -> Verify current URL contains logged-in-successfully",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/assert-1",
-      "pageSnapshot": {
-        "url": "https://practicetestautomation.com/logged-in-successfully/",
-        "statusCode": 200,
-        "title": "Logged In Successfully | Practice Test Automation",
-        "contentType": "text/html",
-        "textPreview": "Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Logged In Successfully Congratulations student. You successfully logged in! Log out © Copyright 2020 Practice Test Automation. All rights reserved | Privacy Policy",
-        "htmlBytes": 247
-      },
-      "completedAt": "2026-11-27T10:51:44.221Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_60f1130cbe6d/html",
-        "pdfUrl": "/api/reports/wrun_60f1130cbe6d/pdf",
-        "generatedAt": "2026-11-27T10:52:28.916Z"
-      }
-    },
-    {
-      "id": "wrun_ac980e85649e",
-      "batchId": "wbatch_4df098a8b5fb",
-      "workerIndex": 1,
-      "testId": "wtest_2elxj50syy",
-      "testName": "TC-005: Positive login form accepts valid student credentials before submission",
-      "projectId": "wproj_3b5r2opi0w",
-      "projectName": "Test",
-      "engine": "playwright-cli",
-      "browser": "Chromium",
-      "executionStrategy": "Individual",
-      "executionMode": "Headless",
-      "targetUrl": "https://practicetestautomation.com/practice-test-login/",
-      "status": "Passed",
-      "durationMs": 29542,
-      "startedAt": "2026-11-27T10:51:09.524Z",
-      "steps": [
-        {
-          "stepNumber": 1,
-          "action": "Open the practice test login page",
-          "status": "Passed",
-          "durationMs": 2793,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:28.707Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli open/goto",
-          "detail": "Loaded HTTP 200 — \"Test Login | Practice Test Automation\"",
-          "screenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/1",
-          "completedAt": "2026-11-27T10:51:31.500Z"
-        },
-        {
-          "stepNumber": 2,
-          "action": "Fill username field with student",
-          "status": "Passed",
-          "durationMs": 1431,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:31.501Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#username\" (selector(#username))",
-          "screenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/2",
-          "completedAt": "2026-11-27T10:51:32.932Z"
-        },
-        {
-          "stepNumber": 3,
-          "action": "Fill password field with Password123",
-          "status": "Passed",
-          "durationMs": 1799,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:32.943Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli fill",
-          "detail": "Filled \"#password\" (selector(#password))",
-          "screenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/3",
-          "completedAt": "2026-11-27T10:51:34.742Z"
-        },
-        {
-          "stepNumber": 4,
-          "action": "Verify username field contains student",
-          "status": "Passed",
-          "durationMs": 248,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:34.742Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli snapshot/eval",
-          "expected": "Visible: \"student\"",
-          "actual": "Found \"student\" on page",
-          "detail": "Verified \"student\" is visible",
-          "screenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/4",
-          "completedAt": "2026-11-27T10:51:34.990Z"
-        },
-        {
-          "stepNumber": 5,
-          "action": "Verify password field contains Password123",
-          "status": "Passed",
-          "durationMs": 998,
-          "skillUsed": "playwright-cli (Default Installed)",
-          "startedAt": "2026-11-27T10:51:34.990Z",
-          "attempts": 1,
-          "toolUsed": "playwright-cli snapshot/eval",
-          "expected": "Visible: \"Password123\"",
-          "actual": "Found \"Password123\" on page",
-          "detail": "Verified \"Password123\" is visible",
-          "screenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/5",
-          "completedAt": "2026-11-27T10:51:35.988Z"
-        }
-      ],
-      "assertions": [
-        {
-          "id": "tc_5_assert_1",
-          "type": "element_visible",
-          "label": "Element \"#username\" is visible",
-          "target": "#username",
-          "expected": "#username",
-          "actual": "Visible (selector(#username))",
-          "passed": true,
-          "durationMs": 158
-        },
-        {
-          "id": "tc_5_assert_2",
-          "type": "element_visible",
-          "label": "Element \"#password\" is visible",
-          "target": "#password",
-          "expected": "#password",
-          "actual": "Visible (selector(#password))",
-          "passed": true,
-          "durationMs": 57,
-          "screenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/assert-2"
-        }
-      ],
-      "logs": [
-        "[2026-11-27T10:51:09.524Z] Starting web execution \"TC-005: Positive login form accepts valid student credentials before submission\" (playwright-cli · Chromium · Headless · Worker #1)",
-        "[2026-11-27T10:51:09.542Z] Processing test instructions with AI Agent: Claude Code (via Application LLM custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b)...",
-        "[2026-11-27T10:51:09.543Z] Launching Chromium (Headless) via chrome.exe [timeout=15000ms]...",
-        "[2026-11-27T10:51:28.706Z] Action planner: AI Agent (Claude Code · custom/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b) (5 steps, 2 assertions)",
-        "[2026-11-27T10:51:28.706Z] CLI Skill selected: playwright-cli (Default Installed)",
-        "[2026-11-27T10:51:28.706Z] Active skill rules: Snapshot-before-interact · Auto-scroll into view · Network-idle settle · Console error monitoring · Mode hint: Headed",
-        "[2026-11-27T10:51:28.707Z] Step 1 START [Skill: playwright-cli (Default Installed)]: Open the practice test login page",
-        "[2026-11-27T10:51:31.500Z] Step 1 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli open/goto]: Open the practice test login page",
-        "[2026-11-27T10:51:31.501Z] Step 2 START [Skill: playwright-cli (Default Installed)]: Fill username field with student",
-        "[2026-11-27T10:51:32.932Z] Step 2 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill username field with student",
-        "[2026-11-27T10:51:32.943Z] Step 3 START [Skill: playwright-cli (Default Installed)]: Fill password field with Password123",
-        "[2026-11-27T10:51:34.742Z] Step 3 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli fill]: Fill password field with Password123",
-        "[2026-11-27T10:51:34.742Z] Step 4 START [Skill: playwright-cli (Default Installed)]: Verify username field contains student",
-        "[2026-11-27T10:51:34.990Z] Step 4 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify username field contains student",
-        "[2026-11-27T10:51:34.990Z] Step 5 START [Skill: playwright-cli (Default Installed)]: Verify password field contains Password123",
-        "[2026-11-27T10:51:35.988Z] Step 5 PASSED [Skill: playwright-cli (Default Installed) · playwright-cli snapshot/eval]: Verify password field contains Password123",
-        "[2026-11-27T10:51:35.990Z] Evaluating 2 configured assertion(s)...",
-        "[2026-11-27T10:51:36.538Z] Assertion \"Element \"#username\" is visible\": PASSED (Expected: #username | Actual: Visible (selector(#username)))",
-        "[2026-11-27T10:51:36.538Z] Assertion \"Element \"#password\" is visible\": PASSED (Expected: #password | Actual: Visible (selector(#password)))",
-        "[2026-11-27T10:51:39.068Z] Execution finished with status: Passed (29542ms)",
-        "[2026-11-27T10:51:39.149Z] Generated HTML report (/api/reports/wrun_ac980e85649e/html)"
-      ],
-      "console": [
-        "[log] JQMIGRATE: Migrate is installed, version 3.4.1",
-        "[verbose] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o"
-      ],
-      "errors": [],
-      "skillId": "installed-claude-playwright-cli",
-      "skillUsed": "playwright-cli (Default Installed)",
-      "aiAgentId": "claude-code",
-      "aiAgentName": "Claude Code",
-      "llmProvider": "custom",
-      "llmModel": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
-      "aiPlanSummary": "Planned 5 browser action(s) via Claude Code: Open the practice test login page -> Fill username field with student -> Fill password field with Password123 -> Verify username field contains student -> Verify password field contains Password123",
-      "bridgeCalls": 1,
-      "latestScreenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/assert-2",
-      "pageSnapshot": {
-        "url": "https://practicetestautomation.com/practice-test-login/",
-        "statusCode": 200,
-        "title": "Test Login | Practice Test Automation",
-        "contentType": "text/html",
-        "textPreview": "Press \"Enter\" to skip to content HOME PRACTICE COURSES AI WORKSHOP BLOG CONTACT Test login This is a simple Login page. Students can use this page to practice writing simple positive and negative LogIn tests. Login functionality is something that most of the test automation engineers need to automate. Use next credentials to execute Login: Username: student Password: Password123 Username Password Submit Your username is invalid! Test case 1: Positive LogIn test Open page Type username student into Username field Type password Password123 into Password field Push Submit button Verify new page U",
-        "htmlBytes": 1379
-      },
-      "completedAt": "2026-11-27T10:51:39.068Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/reports/wrun_ac980e85649e/html",
-        "pdfUrl": "/api/reports/wrun_ac980e85649e/pdf",
-        "generatedAt": "2026-11-27T10:52:13.018Z"
+        "htmlUrl": "/api/reports/wrun_63c3e8b767f8/html",
+        "pdfUrl": "/api/reports/wrun_63c3e8b767f8/pdf",
+        "generatedAt": "2026-12-01T12:08:55.473Z"
       }
     }
   ],
-  "webBatchRuns": [
-    {
-      "id": "wbatch_04314f8d2a5c",
-      "name": "TC-001 · 3-Browser Parallel",
-      "mode": "parallel",
-      "browserMode": "Headless",
-      "concurrency": 3,
-      "status": "Failed",
-      "startedAt": "2026-11-27T11:15:31.475Z",
-      "durationMs": 62431,
-      "cumulativeDurationMs": 130241,
-      "totalTests": 3,
-      "passedTests": 0,
-      "failedTests": 3,
-      "stoppedTests": 0,
-      "runningTests": 0,
-      "queuedTests": 0,
-      "items": [
-        {
-          "testId": "wtc_2r7dzmxjm6",
-          "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-          "projectName": "Test",
-          "websiteUrl": "http://127.0.0.1:61290/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 35058,
-          "stepsTotal": 3,
-          "stepsPassed": 3,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_badd9ca23c99",
-          "workerIndex": 1,
-          "startedAt": "2026-11-27T11:15:31.482Z",
-          "completedAt": "2026-11-27T11:16:06.542Z",
-          "latestScreenshotUrl": "/api/reports/wrun_badd9ca23c99/screenshots/assert-1",
-          "error": "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:61290/)\""
-        },
-        {
-          "testId": "wtc_2r7dzmxjm6",
-          "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-          "projectName": "Test",
-          "websiteUrl": "http://127.0.0.1:61290/",
-          "browser": "Firefox",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 60050,
-          "stepsTotal": 3,
-          "stepsPassed": 3,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_9e8bdfdae3ac",
-          "workerIndex": 2,
-          "startedAt": "2026-11-27T11:15:31.484Z",
-          "completedAt": "2026-11-27T11:16:31.535Z",
-          "latestScreenshotUrl": "/api/reports/wrun_9e8bdfdae3ac/screenshots/assert-1",
-          "error": "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:61290/)\""
-        },
-        {
-          "testId": "wtc_2r7dzmxjm6",
-          "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-          "projectName": "Test",
-          "websiteUrl": "http://127.0.0.1:61290/",
-          "browser": "WebKit",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 35133,
-          "stepsTotal": 3,
-          "stepsPassed": 3,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_800d219bc9d2",
-          "workerIndex": 3,
-          "startedAt": "2026-11-27T11:15:31.485Z",
-          "completedAt": "2026-11-27T11:16:06.619Z",
-          "latestScreenshotUrl": "/api/reports/wrun_800d219bc9d2/screenshots/assert-1",
-          "error": "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:61290/)\""
-        }
-      ],
-      "completedAt": "2026-11-27T11:16:33.906Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/batch-reports/wbatch_04314f8d2a5c/html",
-        "pdfUrl": "/api/batch-reports/wbatch_04314f8d2a5c/pdf",
-        "generatedAt": "2026-11-27T11:16:48.297Z"
-      }
-    },
-    {
-      "id": "wbatch_84e068b1d998",
-      "name": "TC-001 · 3-Browser Parallel",
-      "mode": "parallel",
-      "browserMode": "Headless",
-      "concurrency": 3,
-      "status": "Failed",
-      "startedAt": "2026-11-27T11:13:22.601Z",
-      "durationMs": 64671,
-      "cumulativeDurationMs": 137171,
-      "totalTests": 3,
-      "passedTests": 0,
-      "failedTests": 3,
-      "stoppedTests": 0,
-      "runningTests": 0,
-      "queuedTests": 0,
-      "items": [
-        {
-          "testId": "wtc_3293h8us1x",
-          "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-          "projectName": "Test",
-          "websiteUrl": "http://127.0.0.1:50335/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 35472,
-          "stepsTotal": 3,
-          "stepsPassed": 3,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_9c5d08dcc64d",
-          "workerIndex": 1,
-          "startedAt": "2026-11-27T11:13:22.613Z",
-          "completedAt": "2026-11-27T11:13:58.090Z",
-          "latestScreenshotUrl": "/api/reports/wrun_9c5d08dcc64d/screenshots/assert-1",
-          "error": "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:50335/)\""
-        },
-        {
-          "testId": "wtc_3293h8us1x",
-          "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-          "projectName": "Test",
-          "websiteUrl": "http://127.0.0.1:50335/",
-          "browser": "Firefox",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 64644,
-          "stepsTotal": 3,
-          "stepsPassed": 3,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_9735a36ef6d6",
-          "workerIndex": 2,
-          "startedAt": "2026-11-27T11:13:22.620Z",
-          "completedAt": "2026-11-27T11:14:27.265Z",
-          "latestScreenshotUrl": "/api/reports/wrun_9735a36ef6d6/screenshots/assert-1",
-          "error": "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:50335/)\""
-        },
-        {
-          "testId": "wtc_3293h8us1x",
-          "testName": "TC-001: Verify Welcome Demo Portal renders Email and Continue",
-          "projectName": "Test",
-          "websiteUrl": "http://127.0.0.1:50335/",
-          "browser": "WebKit",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 37055,
-          "stepsTotal": 3,
-          "stepsPassed": 3,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_cf6c41491252",
-          "workerIndex": 3,
-          "startedAt": "2026-11-27T11:13:22.622Z",
-          "completedAt": "2026-11-27T11:13:59.678Z",
-          "latestScreenshotUrl": "/api/reports/wrun_cf6c41491252/screenshots/assert-1",
-          "error": "Assertion \"Page displays \"Submitted\"\": Expected \"Submitted\", got \"Not found on page (http://127.0.0.1:50335/)\""
-        }
-      ],
-      "completedAt": "2026-11-27T11:14:27.276Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/batch-reports/wbatch_84e068b1d998/html",
-        "pdfUrl": "/api/batch-reports/wbatch_84e068b1d998/pdf",
-        "generatedAt": "2026-11-27T11:14:34.399Z"
-      }
-    },
-    {
-      "id": "wbatch_4df098a8b5fb",
-      "name": "Parallel Suite (5 tests)",
-      "mode": "parallel",
-      "concurrency": 3,
-      "status": "Failed",
-      "startedAt": "2026-11-27T10:51:09.520Z",
-      "durationMs": 122813,
-      "cumulativeDurationMs": 229502,
-      "totalTests": 5,
-      "passedTests": 4,
-      "failedTests": 1,
-      "stoppedTests": 0,
-      "runningTests": 0,
-      "queuedTests": 0,
-      "items": [
-        {
-          "testId": "wtest_2elxj50syy",
-          "testName": "TC-005: Positive login form accepts valid student credentials before submission",
-          "projectName": "Test",
-          "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Passed",
-          "durationMs": 29542,
-          "stepsTotal": 5,
-          "stepsPassed": 5,
-          "stepsFailed": 0,
-          "assertionsTotal": 2,
-          "assertionsPassed": 2,
-          "assertionsFailed": 0,
-          "runId": "wrun_ac980e85649e",
-          "workerIndex": 1,
-          "startedAt": "2026-11-27T10:51:09.524Z",
-          "completedAt": "2026-11-27T10:51:39.068Z",
-          "latestScreenshotUrl": "/api/reports/wrun_ac980e85649e/screenshots/assert-2"
-        },
-        {
-          "testId": "wtest_4ozaew0syy",
-          "testName": "TC-004: Positive login with valid credentials changes page URL away from login page",
-          "projectName": "Test",
-          "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Passed",
-          "durationMs": 34694,
-          "stepsTotal": 5,
-          "stepsPassed": 5,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 1,
-          "assertionsFailed": 0,
-          "runId": "wrun_60f1130cbe6d",
-          "workerIndex": 2,
-          "startedAt": "2026-11-27T10:51:09.526Z",
-          "completedAt": "2026-11-27T10:51:44.221Z",
-          "latestScreenshotUrl": "/api/reports/wrun_60f1130cbe6d/screenshots/assert-1"
-        },
-        {
-          "testId": "wtest_t4j9km0syy",
-          "testName": "TC-003: Positive login with valid credentials displays Log out button",
-          "projectName": "Test",
-          "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Passed",
-          "durationMs": 30518,
-          "stepsTotal": 5,
-          "stepsPassed": 5,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 1,
-          "assertionsFailed": 0,
-          "runId": "wrun_d7bcfb61b795",
-          "workerIndex": 3,
-          "startedAt": "2026-11-27T10:51:09.527Z",
-          "completedAt": "2026-11-27T10:51:40.045Z",
-          "latestScreenshotUrl": "/api/reports/wrun_d7bcfb61b795/screenshots/assert-1"
-        },
-        {
-          "testId": "wtest_mu05xh0syy",
-          "testName": "TC-002: Positive login with valid credentials displays success confirmation text",
-          "projectName": "Test",
-          "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Passed",
-          "durationMs": 42594,
-          "stepsTotal": 5,
-          "stepsPassed": 5,
-          "stepsFailed": 0,
-          "assertionsTotal": 1,
-          "assertionsPassed": 1,
-          "assertionsFailed": 0,
-          "runId": "wrun_d33562c9f29b",
-          "workerIndex": 1,
-          "startedAt": "2026-11-27T10:51:39.165Z",
-          "completedAt": "2026-11-27T10:52:21.759Z",
-          "latestScreenshotUrl": "/api/reports/wrun_d33562c9f29b/screenshots/assert-1"
-        },
-        {
-          "testId": "wtest_fe05jy0syt",
-          "testName": "TC-001: Positive login with valid credentials redirects to success page",
-          "projectName": "Test",
-          "websiteUrl": "https://practicetestautomation.com/practice-test-login/",
-          "browser": "Chromium",
-          "executionMode": "Headless",
-          "engine": "playwright-cli",
-          "status": "Failed",
-          "durationMs": 92154,
-          "stepsTotal": 5,
-          "stepsPassed": 3,
-          "stepsFailed": 1,
-          "assertionsTotal": 1,
-          "assertionsPassed": 0,
-          "assertionsFailed": 1,
-          "runId": "wrun_5f6e4297866a",
-          "workerIndex": 3,
-          "startedAt": "2026-11-27T10:51:40.165Z",
-          "completedAt": "2026-11-27T10:53:12.319Z",
-          "latestScreenshotUrl": "/api/reports/wrun_5f6e4297866a/screenshots/4",
-          "error": "Step 4: Timed out after 15000ms waiting for target element."
-        }
-      ],
-      "completedAt": "2026-11-27T10:53:12.335Z",
-      "reportFiles": {
-        "htmlReady": true,
-        "pdfReady": true,
-        "pdfError": null,
-        "htmlUrl": "/api/batch-reports/wbatch_4df098a8b5fb/html",
-        "pdfUrl": "/api/batch-reports/wbatch_4df098a8b5fb/pdf",
-        "generatedAt": "2026-11-27T10:53:22.078Z"
-      }
-    }
-  ],
+  "webBatchRuns": [],
   "mcpServers": [],
-  "apiProjects": [],
+  "apiProjects": [
+    {
+      "id": "aproj_awcy505k9y",
+      "name": "Test API",
+      "description": "",
+      "baseUrl": "https://jsonplaceholder.typicode.com/",
+      "environment": "Development",
+      "createdAt": "2026-12-01T11:28:23.014Z",
+      "updatedAt": "2026-12-01T11:28:23.014Z"
+    }
+  ],
   "apiTests": [],
   "apiCollections": [],
   "apiEnvironments": [],
   "apiRuns": [],
   "llmConfig": {
-    "providerId": "custom",
+    "providerId": "openai",
     "baseUrl": "http://localhost:20128/v1",
-    "apiKey": "sk-01781d510663affd-54d80b-ab4293ad",
-    "model": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "apiKey": "enc:v1:87ba714f4e2330f5f8f0998a:46e304260fa016ba5af101a28d493641:d6d5425024b202a4408f36d58fb0bc369b6175b06382c96c7749bb09f46bb27c99b49b",
+    "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "availableModels": [
       {
-        "id": "agentrouter/gpt-6.2-astra",
-        "label": "GPT-6.2 Astra"
+        "id": "agentrouter/deepseek-v4.1-flash",
+        "label": "agentrouter/DeepSeek V4.1 Flash"
       },
       {
         "id": "agentrouter/gpt-6.2-sol",
@@ -2479,6 +951,10 @@
       {
         "id": "aihorde/Anime Pencil Diffusion",
         "label": "Anime Pencil Diffusion"
+      },
+      {
+        "id": "aihorde/Anygen",
+        "label": "Anygen"
       },
       {
         "id": "aihorde/AnyLoRA",
@@ -2677,6 +1153,10 @@
         "label": "GTA5 Artwork Diffusion"
       },
       {
+        "id": "aihorde/HASDX",
+        "label": "HASDX"
+      },
+      {
         "id": "aihorde/Hassaku XL",
         "label": "Hassaku XL"
       },
@@ -2697,12 +1177,20 @@
         "label": "ICBINP I Can't Believe It's Not Photography"
       },
       {
+        "id": "aihorde/ICBINP XL",
+        "label": "ICBINP XL"
+      },
+      {
         "id": "aihorde/iCoMix",
         "label": "ICoMix"
       },
       {
         "id": "aihorde/iCoMix Inpainting",
         "label": "ICoMix Inpainting"
+      },
+      {
+        "id": "aihorde/Illuminati Diffusion",
+        "label": "Illuminati Diffusion"
       },
       {
         "id": "aihorde/Inkpunk Diffusion",
@@ -2753,6 +1241,14 @@
         "label": "MoonMix Fantasy"
       },
       {
+        "id": "aihorde/Moss-Image-Base",
+        "label": "Moss Image Base"
+      },
+      {
+        "id": "aihorde/MOSS-Image-SFT",
+        "label": "MOSS Image SFT"
+      },
+      {
         "id": "aihorde/Movie Diffusion",
         "label": "Movie Diffusion"
       },
@@ -2793,6 +1289,10 @@
         "label": "Photon"
       },
       {
+        "id": "aihorde/Poison",
+        "label": "Poison"
+      },
+      {
         "id": "aihorde/Pony Diffusion XL",
         "label": "Pony Diffusion XL"
       },
@@ -2809,8 +1309,8 @@
         "label": "Project Unreal Engine 5"
       },
       {
-        "id": "aihorde/Rag Illustrious Mix",
-        "label": "Rag Illustrious Mix"
+        "id": "aihorde/Qwen-Image_fp8",
+        "label": "Qwen Image Fp8"
       },
       {
         "id": "aihorde/Real Dos Mix",
@@ -2819,6 +1319,10 @@
       {
         "id": "aihorde/RealBiter",
         "label": "RealBiter"
+      },
+      {
+        "id": "aihorde/Realism Engine",
+        "label": "Realism Engine"
       },
       {
         "id": "aihorde/Realistic Vision",
@@ -2849,12 +1353,24 @@
         "label": "SD Silicon"
       },
       {
+        "id": "aihorde/SDXL 1.0",
+        "label": "SDXL 1.0"
+      },
+      {
         "id": "aihorde/Something",
         "label": "Something"
       },
       {
+        "id": "aihorde/Stable Cascade 1.0",
+        "label": "Stable Cascade 1.0"
+      },
+      {
         "id": "aihorde/stable_diffusion",
         "label": "Stable Diffusion"
+      },
+      {
+        "id": "aihorde/stable_diffusion_2.1",
+        "label": "Stable Diffusion 2.1"
       },
       {
         "id": "aihorde/stable_diffusion_inpainting",
@@ -2877,12 +1393,12 @@
         "label": "URPM"
       },
       {
-        "id": "aihorde/WAI-ANI-NSFW-PONYXL",
-        "label": "WAI ANI NSFW PONYXL"
+        "id": "aihorde/Vector Art",
+        "label": "Vector Art"
       },
       {
-        "id": "aihorde/WAI-CUTE Pony",
-        "label": "WAI CUTE Pony"
+        "id": "aihorde/WAI-ANI-NSFW-PONYXL",
+        "label": "WAI ANI NSFW PONYXL"
       },
       {
         "id": "aihorde/WAI-NSFW-illustrious-SDXL",
@@ -3143,6 +1659,10 @@
       {
         "id": "auto/smart",
         "label": "auto/smart"
+      },
+      {
+        "id": "auto/subscription",
+        "label": "auto/subscription"
       },
       {
         "id": "auto/thrifty",
@@ -5437,6 +3957,10 @@
         "label": "Gemma 4 31B IT"
       },
       {
+        "id": "gemini/genie-4",
+        "label": "Genie 4"
+      },
+      {
         "id": "gemini/imagen-4.0-fast-generate-001",
         "label": "Imagen 4.0 Fast Generate 001"
       },
@@ -5529,8 +4053,20 @@
         "label": "kc/DeepSeek: DeepSeek V4 Flash Latest"
       },
       {
+        "id": "kc/~google/gemini-carbon-latest",
+        "label": "kc/Google: Gemini Carbon Latest"
+      },
+      {
         "id": "kc/~google/gemini-flash-latest",
         "label": "kc/Google: Gemini Flash Latest"
+      },
+      {
+        "id": "kc/~google/gemini-hydrogen-latest",
+        "label": "kc/Google: Gemini Hydrogen Latest"
+      },
+      {
+        "id": "kc/~google/gemini-neon-latest",
+        "label": "kc/Google: Gemini Neon Latest"
       },
       {
         "id": "kc/~google/gemini-pro-latest",
@@ -5539,6 +4075,10 @@
       {
         "id": "kc/~moonshotai/kimi-latest",
         "label": "kc/MoonshotAI: Kimi Latest"
+      },
+      {
+        "id": "kc/~moonshotai/kimi-pro-latest",
+        "label": "kc/MoonshotAI: Kimi Pro Latest"
       },
       {
         "id": "kc/~openai/gpt-astra-latest",
@@ -6981,10 +5521,6 @@
         "label": "kc/inclusionAI: Ling 3.0 Flash VL"
       },
       {
-        "id": "kc/inclusionai/ling-3.0-tiny",
-        "label": "kc/inclusionAI: Ling 3.0 Tiny"
-      },
-      {
         "id": "kc/inclusionai/ling-3.1-flash",
         "label": "kc/inclusionAI: Ling 3.1 Flash"
       },
@@ -6993,8 +5529,12 @@
         "label": "kc/inclusionAI: Ling 3.1 Flash 1019"
       },
       {
-        "id": "kc/inclusionai/ling-3.2-flash:free",
-        "label": "kc/inclusionAI: Ling 3.2 Flash (free)"
+        "id": "kc/inclusionai/ling-3.2-air",
+        "label": "kc/inclusionAI: Ling 3.2 Air"
+      },
+      {
+        "id": "kc/inclusionai/ling-3.2-flash",
+        "label": "kc/inclusionAI: Ling 3.2 Flash"
       },
       {
         "id": "kc/inclusionai/lingsante-3.1-air-vl",
@@ -7485,14 +6025,6 @@
         "label": "kc/Mixtral 8X22B Instruct"
       },
       {
-        "id": "kc/moondream/moondream3-preview",
-        "label": "kc/Moondream: Moondream 3 Preview"
-      },
-      {
-        "id": "kc/moondream/moondream3.1-9b-a2b",
-        "label": "kc/Moondream: Moondream 3.1"
-      },
-      {
         "id": "kc/moondream3-preview",
         "label": "kc/Moondream3 Preview"
       },
@@ -7502,7 +6034,7 @@
       },
       {
         "id": "kc/moonshotai/kimi-k2",
-        "label": "kc/MoonshotAI: Kimi K2 0711"
+        "label": "kc/MoonshotAI: Kimi K2 Instruct"
       },
       {
         "id": "kc/moonshotai/kimi-k2-0905",
@@ -7633,18 +6165,6 @@
         "label": "kc/Nemotron 3.5 Super Vl:free"
       },
       {
-        "id": "kc/nex-agi/nex-n2.5-mini",
-        "label": "kc/Nex AGI: Nex-N2.5-Mini"
-      },
-      {
-        "id": "kc/nex-agi/nex-n2.5-pro",
-        "label": "kc/Nex AGI: Nex-N2.5-Pro"
-      },
-      {
-        "id": "kc/nex-agi/nex-n2.6",
-        "label": "kc/Nex AGI: Nex-N2.6"
-      },
-      {
         "id": "kc/nex-n2.5-mini",
         "label": "kc/Nex N2.5 Mini"
       },
@@ -7707,10 +6227,6 @@
       {
         "id": "kc/nvidia/nemotron-3-ultra-550b-a55b:free",
         "label": "kc/NVIDIA: Nemotron 3 Ultra (free)"
-      },
-      {
-        "id": "kc/nvidia/nemotron-3.5-content-safety",
-        "label": "kc/NVIDIA: Nemotron 3.5 Content Safety"
       },
       {
         "id": "kc/nvidia/nemotron-3.5-lightning",
@@ -8265,10 +6781,6 @@
         "label": "kc/Qwen2.5 Coder 32B Instruct"
       },
       {
-        "id": "kc/qwen/qwen-3-14b",
-        "label": "kc/Qwen: Qwen3-14B"
-      },
-      {
         "id": "kc/qwen/qwen-plus",
         "label": "kc/Qwen: Qwen-Plus"
       },
@@ -8283,10 +6795,6 @@
       {
         "id": "kc/qwen/qwen3-235b-a22b-2507",
         "label": "kc/Qwen: Qwen3 235B A22B Instruct 2507"
-      },
-      {
-        "id": "kc/qwen/qwen3-235b-a22b-thinking-2507",
-        "label": "kc/Qwen: Qwen3 235B A22B Thinking 2507"
       },
       {
         "id": "kc/qwen/qwen3-30b-a3b",
@@ -8813,6 +7321,10 @@
         "label": "kc/StepFun: Step 3.7 Flash"
       },
       {
+        "id": "kc/stepfun/step-5",
+        "label": "kc/StepFun: Step 5"
+      },
+      {
         "id": "kc/stepfun/step-5-preview",
         "label": "kc/StepFun: Step 5 Preview"
       },
@@ -9133,8 +7645,20 @@
         "label": "kilocode/DeepSeek: DeepSeek V4 Flash Latest"
       },
       {
+        "id": "kilocode/~google/gemini-carbon-latest",
+        "label": "kilocode/Google: Gemini Carbon Latest"
+      },
+      {
         "id": "kilocode/~google/gemini-flash-latest",
         "label": "kilocode/Google: Gemini Flash Latest"
+      },
+      {
+        "id": "kilocode/~google/gemini-hydrogen-latest",
+        "label": "kilocode/Google: Gemini Hydrogen Latest"
+      },
+      {
+        "id": "kilocode/~google/gemini-neon-latest",
+        "label": "kilocode/Google: Gemini Neon Latest"
       },
       {
         "id": "kilocode/~google/gemini-pro-latest",
@@ -9143,6 +7667,10 @@
       {
         "id": "kilocode/~moonshotai/kimi-latest",
         "label": "kilocode/MoonshotAI: Kimi Latest"
+      },
+      {
+        "id": "kilocode/~moonshotai/kimi-pro-latest",
+        "label": "kilocode/MoonshotAI: Kimi Pro Latest"
       },
       {
         "id": "kilocode/~openai/gpt-astra-latest",
@@ -10585,10 +9113,6 @@
         "label": "kilocode/inclusionAI: Ling 3.0 Flash VL"
       },
       {
-        "id": "kilocode/inclusionai/ling-3.0-tiny",
-        "label": "kilocode/inclusionAI: Ling 3.0 Tiny"
-      },
-      {
         "id": "kilocode/inclusionai/ling-3.1-flash",
         "label": "kilocode/inclusionAI: Ling 3.1 Flash"
       },
@@ -10597,8 +9121,12 @@
         "label": "kilocode/inclusionAI: Ling 3.1 Flash 1019"
       },
       {
-        "id": "kilocode/inclusionai/ling-3.2-flash:free",
-        "label": "kilocode/inclusionAI: Ling 3.2 Flash (free)"
+        "id": "kilocode/inclusionai/ling-3.2-air",
+        "label": "kilocode/inclusionAI: Ling 3.2 Air"
+      },
+      {
+        "id": "kilocode/inclusionai/ling-3.2-flash",
+        "label": "kilocode/inclusionAI: Ling 3.2 Flash"
       },
       {
         "id": "kilocode/inclusionai/lingsante-3.1-air-vl",
@@ -11089,14 +9617,6 @@
         "label": "kilocode/Mixtral 8X22B Instruct"
       },
       {
-        "id": "kilocode/moondream/moondream3-preview",
-        "label": "kilocode/Moondream: Moondream 3 Preview"
-      },
-      {
-        "id": "kilocode/moondream/moondream3.1-9b-a2b",
-        "label": "kilocode/Moondream: Moondream 3.1"
-      },
-      {
         "id": "kilocode/moondream3-preview",
         "label": "kilocode/Moondream3 Preview"
       },
@@ -11106,7 +9626,7 @@
       },
       {
         "id": "kilocode/moonshotai/kimi-k2",
-        "label": "kilocode/MoonshotAI: Kimi K2 0711"
+        "label": "kilocode/MoonshotAI: Kimi K2 Instruct"
       },
       {
         "id": "kilocode/moonshotai/kimi-k2-0905",
@@ -11237,18 +9757,6 @@
         "label": "kilocode/Nemotron 3.5 Super Vl:free"
       },
       {
-        "id": "kilocode/nex-agi/nex-n2.5-mini",
-        "label": "kilocode/Nex AGI: Nex-N2.5-Mini"
-      },
-      {
-        "id": "kilocode/nex-agi/nex-n2.5-pro",
-        "label": "kilocode/Nex AGI: Nex-N2.5-Pro"
-      },
-      {
-        "id": "kilocode/nex-agi/nex-n2.6",
-        "label": "kilocode/Nex AGI: Nex-N2.6"
-      },
-      {
         "id": "kilocode/nex-n2.5-mini",
         "label": "kilocode/Nex N2.5 Mini"
       },
@@ -11311,10 +9819,6 @@
       {
         "id": "kilocode/nvidia/nemotron-3-ultra-550b-a55b:free",
         "label": "kilocode/NVIDIA: Nemotron 3 Ultra (free)"
-      },
-      {
-        "id": "kilocode/nvidia/nemotron-3.5-content-safety",
-        "label": "kilocode/NVIDIA: Nemotron 3.5 Content Safety"
       },
       {
         "id": "kilocode/nvidia/nemotron-3.5-lightning",
@@ -11869,10 +10373,6 @@
         "label": "kilocode/Qwen2.5 Coder 32B Instruct"
       },
       {
-        "id": "kilocode/qwen/qwen-3-14b",
-        "label": "kilocode/Qwen: Qwen3-14B"
-      },
-      {
         "id": "kilocode/qwen/qwen-plus",
         "label": "kilocode/Qwen: Qwen-Plus"
       },
@@ -11887,10 +10387,6 @@
       {
         "id": "kilocode/qwen/qwen3-235b-a22b-2507",
         "label": "kilocode/Qwen: Qwen3 235B A22B Instruct 2507"
-      },
-      {
-        "id": "kilocode/qwen/qwen3-235b-a22b-thinking-2507",
-        "label": "kilocode/Qwen: Qwen3 235B A22B Thinking 2507"
       },
       {
         "id": "kilocode/qwen/qwen3-30b-a3b",
@@ -12415,6 +10911,10 @@
       {
         "id": "kilocode/stepfun/step-3.7-flash",
         "label": "kilocode/StepFun: Step 3.7 Flash"
+      },
+      {
+        "id": "kilocode/stepfun/step-5",
+        "label": "kilocode/StepFun: Step 5"
       },
       {
         "id": "kilocode/stepfun/step-5-preview",
@@ -14273,9 +12773,52 @@
         "label": "veoaifree-web/VEO 3.1"
       }
     ],
-    "lastVerifiedAt": "2026-11-27T10:44:51.052Z",
-    "status": "configured"
+    "lastVerifiedAt": "2026-12-01T11:45:28.201Z",
+    "status": "connected"
   },
+  "governancePolicy": {
+    "mode": "strict-redact",
+    "zeroRetentionMode": true,
+    "redactPersistentStorage": true,
+    "redactPiiInAiPrompts": true,
+    "reaSecurityAudit": true,
+    "blockOnHighRiskExposure": false
+  },
+  "credentialVault": [
+    {
+      "id": "vault_d964f5d6a9",
+      "name": "password",
+      "placeholder": "VAULT_PASSWORD",
+      "category": "password",
+      "description": "",
+      "encryptedValue": "enc:v1:c5616e46464741373bf0dfea:fd9f3a704363d5549f7a13ecf39f240a:8bda56e37ea683793f",
+      "maskedPreview": "12••••89",
+      "createdAt": "2026-12-01T11:49:48.952Z",
+      "updatedAt": "2026-12-01T13:46:07.050Z"
+    },
+    {
+      "id": "vault_69ba704fae",
+      "name": "username",
+      "placeholder": "VAULT_USERNAME",
+      "category": "credential",
+      "description": "",
+      "encryptedValue": "enc:v1:f1b25c8ab588186735dff7c2:a42f628501770b327916d445975869fe:25e2675d1ed70df17a256dc877390604b9f7398fcb6210bb076fa2c4d263716eba18c8",
+      "maskedPreview": "indr••••.net",
+      "createdAt": "2026-12-01T11:49:37.527Z",
+      "updatedAt": "2026-12-01T13:46:07.050Z"
+    },
+    {
+      "id": "vault_99f2c93042",
+      "name": "E2E_DEMO_PASS",
+      "placeholder": "VAULT_E2E_DEMO_PASS",
+      "category": "password",
+      "description": "",
+      "encryptedValue": "enc:v1:7251123ba241895f871fdefd:1cb0f8c3ce83bb1c6617169535a367de:7b42d6a3ec2aa58698b44f9a82e74182ce",
+      "maskedPreview": "Vaul••••ss#1",
+      "createdAt": "2026-12-01T10:24:22.279Z",
+      "updatedAt": "2026-12-01T13:46:07.050Z"
+    }
+  ],
   "preferences": {
     "compactDensity": false,
     "autoSaveTests": true,
@@ -14283,7 +12826,7 @@
     "defaultExecutionMode": "Headless",
     "defaultTimeoutMs": 15000,
     "maxRetries": 2,
-    "selectedCliSkillId": "installed-claude-playwright-cli",
+    "selectedCliSkillId": "",
     "selectedAiAgentId": "claude-code"
   }
 }

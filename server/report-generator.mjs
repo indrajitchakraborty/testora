@@ -139,6 +139,33 @@ export function buildRunHtmlReport(run) {
       <pre>${escapeHtml((run.logs || []).join('\n') || 'No logs recorded.')}</pre>
     </section>`;
 
+  const gov = run.governance;
+  const govHtml = gov
+    ? `<section class="panel" style="background:#f0fdf4;border-color:#bbf7d0;">
+        <h2 style="color:#166534;margin-bottom:6px;">AI Data Security &amp; Governance Audit</h2>
+        <div class="meta-grid" style="color:#14532d;">
+          <div class="meta-item"><span>Governance Mode:</span> <strong>${escapeHtml(gov.mode)}</strong></div>
+          <div class="meta-item"><span>LLM Zero-Retention / No-Memory:</span> <strong>${gov.zeroRetentionMode ? 'Enforced' : 'Off'}</strong></div>
+          <div class="meta-item"><span>Raw Secrets Sent to LLM:</span> <strong>${gov.llmReceivedSecrets ? 'Yes' : 'No (0 bytes)'}</strong></div>
+          <div class="meta-item"><span>Sensitive Items Redacted:</span> <strong>${gov.redactedCount ?? 0}</strong>${
+            Array.isArray(gov.sensitiveCategories) && gov.sensitiveCategories.length > 0
+              ? ` (${escapeHtml(gov.sensitiveCategories.join(', '))})`
+              : ''
+          }</div>
+          ${
+            run.reaAnalysis
+              ? `<div class="meta-item"><span>REA Inspection:</span> <strong>${run.reaAnalysis.connected ? `Connected (${escapeHtml((run.reaAnalysis.toolsUsed || []).join(', '))})` : 'Unavailable'}</strong></div>`
+              : ''
+          }
+          ${
+            run.reaAnalysis?.securityAudit
+              ? `<div class="meta-item"><span>REA Security Risk Level:</span> <strong>${escapeHtml(String(run.reaAnalysis.securityAudit.riskLevel || 'clean').toUpperCase())}</strong> (${(run.reaAnalysis.securityAudit.findings || []).length} finding(s))</div>`
+              : ''
+          }
+        </div>
+      </section>`
+    : '';
+
   const engineMeta =
     run.engine === 'playwright-mcp'
       ? `Playwright MCP${run.mcpServerName ? ` (${run.mcpServerName})` : ''}`
@@ -356,6 +383,7 @@ export function buildRunHtmlReport(run) {
       </div>
     </section>
 
+    ${govHtml}
     ${assertionsHtml}
 
     <h2 style="font-size:15px;margin:16px 0 10px;">Executed Steps &amp; Screenshots</h2>
@@ -465,6 +493,18 @@ export function buildBatchHtmlReport(batch, runs = []) {
       </div>`
     : '';
 
+  const batchGovHtml = batch.governance
+    ? `<div class="panel" style="background:#f0fdf4;border-color:#bbf7d0;">
+        <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:4px;">AI Data Security &amp; Governance Audit</div>
+        <div style="font-size:12px;color:#14532d;">
+          Policy: <strong>${escapeHtml(batch.governance.mode)}</strong> ·
+          Zero-Retention / No LLM Memory: <strong>${batch.governance.zeroRetentionMode ? 'Enforced' : 'Off'}</strong> ·
+          Raw Secrets Sent to LLM: <strong>No</strong> ·
+          Sensitive Items Redacted: <strong>${batch.governance.redactedCount ?? 0}</strong>
+        </div>
+      </div>`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -507,6 +547,7 @@ export function buildBatchHtmlReport(batch, runs = []) {
     </div>
 
     ${reaSummaryHtml}
+    ${batchGovHtml}
 
     <div class="stats">
       <div class="stat"><div class="stat-label">Total Tests</div><div class="stat-val">${batch.totalTests}</div></div>

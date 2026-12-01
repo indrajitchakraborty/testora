@@ -1,5 +1,13 @@
 import { runAiCliAgent } from './ai-agents.mjs';
 import { formatInspectionForPrompt, inspectWebsiteWithPlaywrightAndRea } from './website-inspector.mjs';
+import {
+  autoVaultIssuedSecrets,
+  createEphemeralGovernanceSession,
+  DEFAULT_GOVERNANCE_POLICY,
+  evaluateHighRiskExposureDecision,
+  replaceTokensWithVaultPlaceholders,
+  ZERO_RETENTION_SYSTEM_DIRECTIVE,
+} from './security-governance.mjs';
 
 const SUPPORTED_CATEGORIES = new Set(['Positive', 'Negative', 'Boundary', 'Validation']);
 const SUPPORTED_PRIORITIES = new Set(['Critical', 'High', 'Medium', 'Low']);
@@ -456,42 +464,88 @@ export async function generateGroundedTestCases({
   aiAgentId = 'builtin-llm',
   llmConfig,
   requireLlm = false,
+  governancePolicy = DEFAULT_GOVERNANCE_POLICY,
+  decryptedVaultEntries = [],
+  existingVault = [],
   isLlmReady,
   callLlmChat,
   extractJsonArray,
 }) {
   const logs = [];
-  const siteInspection =
-    inspection && inspection.finalUrl
-      ? inspection
-      : await inspectWebsiteWithPlaywrightAndRea({
-          url,
-          timeoutMs: 25000,
-          includeRea,
-          logs,
-        });
+  const governanceSession = createEphemeralGovernanceSession(governancePolicy, decryptedVaultEntries);
+  try {
+    const siteInspection =
+      inspection && inspection.finalUrl
+        ? inspection
+        : await inspectWebsiteWithPlaywrightAndRea({
+            url,
+            timeoutMs: 25000,
+            includeRea,
+            includeSecurityAudit: governancePolicy?.reaSecurityAudit !== false,
+            logs,
+          });
 
-  if (!siteInspection.reachable) {
-    return {
-      ok: false,
-      error: siteInspection.error || `Could not reach website "${url}".`,
-      inspection: siteInspection,
-      testCases: [],
-      generatorSource: 'none',
-      logs,
-    };
-  }
+    if (!siteInspection.reachable) {
+      return {
+        ok: false,
+        error: siteInspection.error || `Could not reach website "${url}".`,
+        inspection: siteInspection,
+        testCases: [],
+        generatorSource: 'none',
+        governance: governanceSession.getSummary({
+          reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
+        }),
+        logs,
+      };
+    }
 
-  const normalizedCategories = resolveEffectiveCategories(categories, prompt);
-  const categoryStrictOnly = normalizedCategories.length < 4;
-  const inspectionPromptContext = formatInspectionForPrompt(siteInspection);
+    // Scan prompt, URL, and inspection context BEFORE any external AI/LLM call
+    const sanitizedPrompt = governanceSession.sanitizeForLlm(prompt || '');
+    const sanitizedFinalUrl = governanceSession.sanitizeForLlm(siteInspection.finalUrl || url);
+    const inspectionPromptContext = formatInspectionForPrompt(siteInspection, governanceSession);
+    const govDecision = governanceSession.evaluateDecision();
 
-  const systemPrompt = `You are a Principal QA Engineer creating structured automated Playwright test cases strictly grounded in real website inspection evidence.
+    if (!govDecision.allowed) {
+      return {
+        ok: false,
+        code: govDecision.code || 'GOVERNANCE_BLOCKED',
+        error: govDecision.error,
+        inspection: siteInspection,
+        testCases: [],
+        generatorSource: 'none',
+        governance: governanceSession.getSummary({
+          reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
+        }),
+        logs,
+      };
+    }
+
+    const highRiskDecision = evaluateHighRiskExposureDecision(governancePolicy, siteInspection);
+    if (!highRiskDecision.allowed) {
+      return {
+        ok: false,
+        code: highRiskDecision.code,
+        error: highRiskDecision.error,
+        inspection: siteInspection,
+        testCases: [],
+        generatorSource: 'none',
+        governance: governanceSession.getSummary({
+          reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
+        }),
+        logs,
+      };
+    }
+
+    const normalizedCategories = resolveEffectiveCategories(categories, sanitizedPrompt);
+    const categoryStrictOnly = normalizedCategories.length < 4;
+    const zeroRetention = governanceSession.policy.zeroRetentionMode !== false;
+
+    const systemPrompt = `${zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : ''}You are a Principal QA Engineer creating structured automated Playwright test cases strictly grounded in real website inspection evidence.
 CRITICAL GROUNDING & CATEGORY RULES:
 1. NEVER invent website functionality, buttons, fields, labels, routes, error messages, or user credentials that do not appear in the Inspected DOM/REA evidence or the user's explicit prompt.
 2. Reference ONLY real labels, placeholders, visible button texts, link texts, select options, or selectors from the inspection evidence.
-3. Each test case's "steps" array MUST be clear, sequential natural-language actions starting with "Open ${siteInspection.finalUrl}" so Testora's Playwright runner can execute them directly (e.g., "Open ...", "Fill <exact label/selector> with <value>", "Click <exact button/link text>", "Select <option> in <label>", "Verify <short visible keyword/URL/title>").
-4. If passwords or private credentials are required and NOT provided in the user's prompt (or when testing negative wrong-password inputs, use realistic invalid test values like "incorrectPassword"), NEVER fabricate valid production secrets.
+3. Each test case's "steps" array MUST be clear, sequential natural-language actions starting with "Open ${sanitizedFinalUrl}" so Testora's Playwright runner can execute them directly (e.g., "Open ...", "Fill <exact label/selector> with <value>", "Click <exact button/link text>", "Select <option> in <label>", "Verify <short visible keyword/URL/title>").
+4. If passwords or private credentials are required and NOT provided via {{VAULT_*}} / {{SEC_*}} placeholders (or when testing negative wrong-password inputs, use clearly synthetic invalid test values like "incorrectPassword"), NEVER fabricate valid production secrets. Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim.
 5. STRICT CATEGORY REQUIREMENT: Requested categories are [${normalizedCategories.join(', ')}]${categoryStrictOnly ? ` ONLY` : ''} and focus functionality is "${functionality}". Every generated object MUST set "category" strictly to one of [${normalizedCategories.map((c) => `"${c}"`).join(', ')}]${categoryStrictOnly ? `. Do NOT generate ${['Positive', 'Negative', 'Boundary', 'Validation'].filter((c) => !normalizedCategories.includes(c)).join('/')} test cases — even if the page text itself describes happy-path examples!` : '.'}
 6. Output ONLY a raw JSON array (starting with [ and ending with ]) of 4 to 8 test case objects. No markdown fences or prose.
 Each object schema:
@@ -509,152 +563,221 @@ Each object schema:
   "groundedElements": ["actual observed selector or label"]
 }`;
 
-  const userPrompt = `Target Functionality: ${functionality}
+    const userPrompt = `Target Functionality: ${functionality}
 Requested Test Categories (STRICT): ${normalizedCategories.join(', ')}
 User Testing Requirements Prompt:
-${prompt?.trim() || `Thoroughly cover observed ${functionality} flows for [${normalizedCategories.join(', ')}] on this website.`}
+${sanitizedPrompt?.trim() || `Thoroughly cover observed ${functionality} flows for [${normalizedCategories.join(', ')}] on this website.`}
 
 === REAL PLAYWRIGHT + REA WEBSITE INSPECTION EVIDENCE ===
 ${inspectionPromptContext}`;
 
-  let generatorSource = 'deterministic-dom-fallback';
-  let agentName = null;
-  let llmModel = null;
-  let agentNotice = null;
-  let rawCases = null;
+    let generatorSource = 'deterministic-dom-fallback';
+    let agentName = null;
+    let llmModel = null;
+    let agentNotice = null;
+    let rawCases = null;
+    let localFallbackUsed = false;
 
-  if (aiAgentId && aiAgentId !== 'builtin-llm') {
-    try {
-      const res = await runAiCliAgent({
-        agentId: aiAgentId,
-        systemPrompt,
-        userPrompt,
-        llmConfig: isLlmReady(llmConfig) ? llmConfig : null,
-        jsonMode: true,
-        timeoutMs: Math.max(60000, timeoutMs),
-      });
-      const parsed = extractJsonArray(res.output);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        rawCases = parsed;
-        generatorSource = 'ai-agent';
-        agentName = res.agent?.name || aiAgentId;
-        llmModel = res.llmModel || null;
-      } else {
-        agentNotice = `${res.agent?.name || aiAgentId} did not return a JSON array; trying direct LLM fallback.`;
-      }
-    } catch (err) {
-      agentNotice = err?.message || `AI Agent "${aiAgentId}" unavailable; falling back.`;
-    }
-  }
-
-  if (!rawCases && isLlmReady(llmConfig)) {
-    try {
-      const raw = await callLlmChat({
-        llmConfig,
-        systemPrompt,
-        userPrompt,
-        jsonMode: true,
-        timeoutMs: Math.max(45000, timeoutMs),
-      });
-      const parsed = extractJsonArray(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        rawCases = parsed;
-        generatorSource = 'builtin-llm';
-        llmModel = llmConfig?.model || null;
-      }
-    } catch (err) {
-      agentNotice = agentNotice || err?.message || 'LLM generation failed; used grounded DOM synthesizer.';
-    }
-  }
-
-  if (!rawCases && requireLlm) {
-    return {
-      ok: false,
-      code: !isLlmReady(llmConfig) ? 'LLM_NOT_CONFIGURED' : 'LLM_GENERATION_FAILED',
-      inspection: siteInspection,
-      error:
-        agentNotice ||
-        (!isLlmReady(llmConfig)
-          ? 'LLM is not configured in Settings. Configure your AI provider, API key (if required), and model before generating test cases.'
-          : 'LLM failed to return structured test cases. Verify your LLM provider settings and try again.'),
-      testCases: [],
-      generatorSource: 'none',
-      logs,
-    };
-  }
-
-  if (!rawCases) {
-    rawCases = synthesizeGroundedFallbackCases({
-      url: siteInspection.finalUrl,
-      functionality,
-      categories: normalizedCategories,
-      inspection: siteInspection,
-    });
-    if (!agentNotice && !isLlmReady(llmConfig) && aiAgentId === 'builtin-llm') {
-      agentNotice =
-        'No LLM API key or external AI CLI was active; synthesized starter cases directly from inspected DOM elements.';
-    }
-  }
-
-  const normalizeAndFilter = (items) => {
-    const mapped = items.map((c, idx) =>
-      normalizeTestCase(c, idx, siteInspection.finalUrl, siteInspection, normalizedCategories)
-    );
-    if (!categoryStrictOnly) return mapped;
-    const allowedSet = new Set(normalizedCategories);
-    const matching = mapped.filter((tc) => allowedSet.has(tc.category));
-    return matching.map((tc, i) => ({
-      ...tc,
-      id: `TC-${String(i + 1).padStart(3, '0')}`,
-    }));
-  };
-
-  let testCases = normalizeAndFilter(rawCases);
-
-  // If the selected agent/model ignored the strict category constraint (e.g. emitted only Positive cases when Negative was requested), re-generate strictly
-  if (categoryStrictOnly && testCases.length === 0) {
-    if (isLlmReady(llmConfig)) {
-      try {
-        const retryRaw = await callLlmChat({
-          llmConfig,
-          systemPrompt,
-          userPrompt: `${userPrompt}\n\nIMPORTANT CORRECTION: Your previous response returned excluded category types. Generate ONLY [${normalizedCategories.join(', ')}] test cases and DO NOT include Positive/happy-path cases.`,
-          jsonMode: true,
-          timeoutMs: Math.max(45000, timeoutMs),
-        });
-        const retryParsed = extractJsonArray(retryRaw);
-        if (Array.isArray(retryParsed) && retryParsed.length > 0) {
-          testCases = normalizeAndFilter(retryParsed);
-        }
-      } catch {
-        // fall through to grounded synthesizer if retry fails
-      }
-    }
-    if (testCases.length === 0) {
-      const synth = synthesizeGroundedFallbackCases({
-        url: siteInspection.finalUrl,
+    if (govDecision.forceLocalDeterministic) {
+      localFallbackUsed = true;
+      rawCases = synthesizeGroundedFallbackCases({
+        url: sanitizedFinalUrl,
         functionality,
         categories: normalizedCategories,
         inspection: siteInspection,
       });
-      testCases = normalizeAndFilter(synth);
-      if (testCases.length > 0) {
-        generatorSource = 'deterministic-dom-fallback';
+      generatorSource = 'local-governed-rea';
+      agentNotice =
+        'Governance Local-Only mode active: generated grounded test cases locally from REA + Playwright inspection with zero external LLM calls.';
+    } else {
+      if (aiAgentId && aiAgentId !== 'builtin-llm') {
+        try {
+          const res = await runAiCliAgent({
+            agentId: aiAgentId,
+            systemPrompt,
+            userPrompt,
+            llmConfig: isLlmReady(llmConfig) ? llmConfig : null,
+            jsonMode: true,
+            zeroRetention,
+            timeoutMs: Math.max(60000, timeoutMs),
+          });
+          const parsed = extractJsonArray(res.output);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            rawCases = parsed;
+            generatorSource = 'ai-agent';
+            agentName = res.agent?.name || aiAgentId;
+            llmModel = res.llmModel || null;
+          } else {
+            agentNotice = `${res.agent?.name || aiAgentId} did not return a JSON array; trying direct LLM fallback.`;
+          }
+        } catch (err) {
+          agentNotice = err?.message || `AI Agent "${aiAgentId}" unavailable; falling back.`;
+        }
+      }
+
+      if (!rawCases && isLlmReady(llmConfig)) {
+        try {
+          const raw = await callLlmChat({
+            llmConfig,
+            systemPrompt,
+            userPrompt,
+            jsonMode: true,
+            zeroRetention,
+            timeoutMs: Math.max(45000, timeoutMs),
+          });
+          const parsed = extractJsonArray(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            rawCases = parsed;
+            generatorSource = 'builtin-llm';
+            llmModel = llmConfig?.model || null;
+          }
+        } catch (err) {
+          agentNotice = agentNotice || err?.message || 'LLM generation failed; used grounded DOM synthesizer.';
+        }
+      }
+
+      if (!rawCases && requireLlm) {
+        return {
+          ok: false,
+          code: !isLlmReady(llmConfig) ? 'LLM_NOT_CONFIGURED' : 'LLM_GENERATION_FAILED',
+          inspection: siteInspection,
+          error:
+            agentNotice ||
+            (!isLlmReady(llmConfig)
+              ? 'LLM is not configured in Settings. Configure your AI provider, API key (if required), and model before generating test cases.'
+              : 'LLM failed to return structured test cases. Verify your LLM provider settings and try again.'),
+          testCases: [],
+          generatorSource: 'none',
+          governance: governanceSession.getSummary({
+            reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
+          }),
+          logs,
+        };
+      }
+
+      if (!rawCases) {
+        localFallbackUsed = true;
+        rawCases = synthesizeGroundedFallbackCases({
+          url: sanitizedFinalUrl,
+          functionality,
+          categories: normalizedCategories,
+          inspection: siteInspection,
+        });
+        if (!agentNotice && !isLlmReady(llmConfig) && aiAgentId === 'builtin-llm') {
+          agentNotice =
+            'No LLM API key or external AI CLI was active; synthesized starter cases directly from inspected DOM elements.';
+        }
       }
     }
-  }
-  logs.push(
-    `[${new Date().toISOString()}] Generated ${testCases.length} grounded test case(s) via ${generatorSource}${agentName ? ` (${agentName})` : ''}.`
-  );
 
-  return {
-    ok: true,
-    generatorSource,
-    agentName,
-    llmModel,
-    agentNotice,
-    inspection: siteInspection,
-    testCases,
-    logs,
-  };
+    // Promote any ephemeral {{SEC_*}} credentials into AES-256-GCM Credential Vault ({{VAULT_*}})
+    // so saved/executed test cases remain 100% functional without ever storing plaintext secrets.
+    const issuedCount = governanceSession.getIssuedSecretEntries().length;
+    const { nextVault, secToVaultMap, rawToVaultMap } =
+      issuedCount > 0
+        ? await autoVaultIssuedSecrets(governanceSession, existingVault)
+        : { nextVault: existingVault, secToVaultMap: new Map(), rawToVaultMap: new Map() };
+
+    const protectCaseText = (val) =>
+      governanceSession.maskTextForStorage(
+        replaceTokensWithVaultPlaceholders(val, secToVaultMap, rawToVaultMap)
+      );
+
+    const scrubGeneratedCase = (tc) => ({
+      ...tc,
+      title: protectCaseText(tc.title),
+      objective: protectCaseText(tc.objective),
+      preconditions: protectCaseText(tc.preconditions),
+      expectedResult: protectCaseText(tc.expectedResult),
+      steps: (tc.steps || []).map((st) => protectCaseText(st)),
+      assertions: (tc.assertions || []).map((a) => ({
+        ...a,
+        target: a.target ? protectCaseText(a.target) : a.target,
+        expected: a.expected != null ? protectCaseText(a.expected) : a.expected,
+      })),
+      testData: Object.fromEntries(
+        Object.entries(tc.testData || {}).map(([k, v]) => [
+          k,
+          typeof v === 'string' ? protectCaseText(v) : v,
+        ])
+      ),
+    });
+
+    const normalizeAndFilter = (items) => {
+      const mapped = items.map((c, idx) =>
+        scrubGeneratedCase(
+          normalizeTestCase(c, idx, sanitizedFinalUrl, siteInspection, normalizedCategories)
+        )
+      );
+      if (!categoryStrictOnly) return mapped;
+      const allowedSet = new Set(normalizedCategories);
+      const matching = mapped.filter((tc) => allowedSet.has(tc.category));
+      return matching.map((tc, i) => ({
+        ...tc,
+        id: `TC-${String(i + 1).padStart(3, '0')}`,
+      }));
+    };
+
+    let testCases = normalizeAndFilter(rawCases);
+
+    // If the selected agent/model ignored the strict category constraint (e.g. emitted only Positive cases when Negative was requested), re-generate strictly
+    if (categoryStrictOnly && testCases.length === 0) {
+      if (!govDecision.forceLocalDeterministic && isLlmReady(llmConfig)) {
+        try {
+          const retryRaw = await callLlmChat({
+            llmConfig,
+            systemPrompt,
+            userPrompt: `${userPrompt}\n\nIMPORTANT CORRECTION: Your previous response returned excluded category types. Generate ONLY [${normalizedCategories.join(', ')}] test cases and DO NOT include Positive/happy-path cases.`,
+            jsonMode: true,
+            zeroRetention,
+            timeoutMs: Math.max(45000, timeoutMs),
+          });
+          const retryParsed = extractJsonArray(retryRaw);
+          if (Array.isArray(retryParsed) && retryParsed.length > 0) {
+            testCases = normalizeAndFilter(retryParsed);
+          }
+        } catch {
+          // fall through to grounded synthesizer if retry fails
+        }
+      }
+      if (testCases.length === 0) {
+        const synth = synthesizeGroundedFallbackCases({
+          url: sanitizedFinalUrl,
+          functionality,
+          categories: normalizedCategories,
+          inspection: siteInspection,
+        });
+        testCases = normalizeAndFilter(synth);
+        if (testCases.length > 0) {
+          generatorSource = govDecision.forceLocalDeterministic ? 'local-governed-rea' : 'deterministic-dom-fallback';
+          localFallbackUsed = true;
+        }
+      }
+    }
+
+    const governance = governanceSession.getSummary({
+      localFallbackUsed,
+      reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
+    });
+
+    logs.push(
+      `[${new Date().toISOString()}] Generated ${testCases.length} grounded test case(s) via ${generatorSource}${agentName ? ` (${agentName})` : ''} · Governance: ${governance.mode}, redacted=${governance.redactedCount}, llmReceivedSecrets=false.`
+    );
+
+    return {
+      ok: true,
+      generatorSource,
+      agentName,
+      llmModel,
+      agentNotice,
+      inspection: siteInspection,
+      testCases,
+      governance,
+      updatedVault: secToVaultMap.size > 0 ? nextVault : null,
+      autoVaultedCount: secToVaultMap.size,
+      logs,
+    };
+  } finally {
+    governanceSession.destroy();
+  }
 }

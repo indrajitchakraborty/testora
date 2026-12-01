@@ -21,6 +21,9 @@ import {
   BrowserType,
   ExecutionMode,
   GeneratedTestCase,
+  GovernanceAuditSummary,
+  GovernanceCredential,
+  GovernancePolicy,
   LlmConfig,
   ReaStatusInfo,
   SavedTestCase,
@@ -40,6 +43,8 @@ import { isLlmConfigured, LlmRequiredBanner } from '../shared/LlmRequiredModal';
 import { ReaScanPhase, ReaWebsiteScanner } from './ReaWebsiteScanner';
 import { getCategoryBadgeClass, savedTestCaseToRunnableWebTest } from './WebTestCasesView';
 import { buildFolderPathMap, SaveTestCasesFolderModal } from './TestCaseFolderTree';
+import { GovernancePromptBanner, protectMatchesInPrompt } from './GovernancePromptBanner';
+import { DEFAULT_CLIENT_GOVERNANCE_POLICY, detectSensitiveDataInPrompt } from '../../utils/governance';
 
 const FUNCTIONALITY_OPTIONS = [
   'General',
@@ -98,6 +103,15 @@ interface AiTestCaseGeneratorPanelProps {
   maxRetries: number;
   llmConfig: LlmConfig;
   reaStatus: ReaStatusInfo | null;
+  governancePolicy?: GovernancePolicy;
+  credentialVault?: GovernanceCredential[];
+  onSaveVaultEntry?: (entry: {
+    name: string;
+    category: GovernanceCredential['category'];
+    value: string;
+  }) => Promise<GovernanceCredential | null>;
+  onSyncCredentialVault?: (nextVault: GovernanceCredential[]) => void;
+  onOpenGovernanceSettings?: () => void;
   folders?: TestCaseFolder[];
   onSaveFolder?: (draft: { id?: string; name: string; parentId?: string | null }) => TestCaseFolder;
   onConfigureLlm?: () => void;
@@ -120,6 +134,7 @@ interface AiTestCaseGeneratorPanelProps {
     suiteOptions?: {
       browsers?: BrowserType[];
       browserMode?: ExecutionMode;
+      useReaAnalysis?: boolean;
     }
   ) => void | Promise<void>;
 }
@@ -141,6 +156,11 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
   maxRetries,
   llmConfig,
   reaStatus,
+  governancePolicy = DEFAULT_CLIENT_GOVERNANCE_POLICY,
+  credentialVault = [],
+  onSaveVaultEntry,
+  onSyncCredentialVault,
+  onOpenGovernanceSettings,
   folders = [],
   onSaveFolder,
   onConfigureLlm,
@@ -169,6 +189,7 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
   const [scanPhase, setScanPhase] = useState<ReaScanPhase>('idle');
   const [scanElapsedMs, setScanElapsedMs] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [agentNotice, setAgentNotice] = useState<string | null>(null);
   const [generatorSource, setGeneratorSource] = useState<string | null>(null);
   const [agentLabelUsed, setAgentLabelUsed] = useState<string | null>(null);
@@ -180,6 +201,12 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [saveFolderModalOpen, setSaveFolderModalOpen] = useState(false);
   const [pendingSaveAction, setPendingSaveAction] = useState<'save' | 'run'>('save');
+  const [protectingSecrets, setProtectingSecrets] = useState(false);
+  const [governanceAudit, setGovernanceAudit] = useState<GovernanceAuditSummary | null>(null);
+
+  const promptSecretScan = detectSensitiveDataInPrompt(prompt, governancePolicy);
+  const isLocalOnlyPolicy = governancePolicy.mode === 'local-only';
+  const llmBypassed = isLocalOnlyPolicy;
 
   useEffect(() => {
     if (scanPhase !== 'scanning' && scanPhase !== 'generating') return;
@@ -207,7 +234,15 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
 
   const handleEnhance = async () => {
     if (!prompt.trim()) return;
-    if (!isLlmConfigured(llmConfig)) {
+    if (governancePolicy.mode === 'block-sensitive' && promptSecretScan.hasSensitiveData) {
+      setErrorCode('GOVERNANCE_BLOCKED');
+      setErrorMsg(
+        `Data Governance Policy ("Block Prompts Containing Raw Secrets") blocked sending raw sensitive data (${promptSecretScan.categories.join(', ')}) to AI. Move them to the Encrypted Vault first.`
+      );
+      return;
+    }
+    if (!llmBypassed && !isLlmConfigured(llmConfig)) {
+      setErrorCode('LLM_NOT_CONFIGURED');
       setErrorMsg(
         'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before enhancing prompts.'
       );
@@ -215,6 +250,7 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
       return;
     }
     setErrorMsg(null);
+    setErrorCode(null);
     setEnhancing(true);
     try {
       const next = await onEnhancePrompt(prompt, websiteUrl, aiAgentId);
@@ -226,7 +262,16 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
 
   const handleGenerate = async () => {
     if (!websiteUrl.trim()) return;
-    if (!isLlmConfigured(llmConfig)) {
+    if (governancePolicy.mode === 'block-sensitive' && promptSecretScan.hasSensitiveData) {
+      setErrorCode('GOVERNANCE_BLOCKED');
+      setErrorMsg(
+        `Data Governance Policy ("Block Prompts Containing Raw Secrets") blocked sending raw credentials/sensitive data (${promptSecretScan.categories.join(', ')}) to external AI. Move them to the Encrypted Vault ({{VAULT_*}}) or switch Governance Mode.`
+      );
+      setCases([]);
+      return;
+    }
+    if (!llmBypassed && !isLlmConfigured(llmConfig)) {
+      setErrorCode('LLM_NOT_CONFIGURED');
       setErrorMsg(
         'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before generating test cases with REA & AI prompts.'
       );
@@ -238,8 +283,10 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
     setScanPhase('scanning');
     setScanElapsedMs(0);
     setInspection(null);
+    setGovernanceAudit(null);
     setCases([]);
     setErrorMsg(null);
+    setErrorCode(null);
     setAgentNotice(null);
     setSavedNotice(null);
     try {
@@ -261,10 +308,25 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
       if (!inspectRes.ok || !inspectData?.reachable) {
         setScanElapsedMs(Math.round(performance.now() - overallStartedAt));
         setScanPhase('error');
+        setErrorCode('UNREACHABLE');
         setErrorMsg(
           inspectData?.error || `REA could not reach or inspect website "${websiteUrl.trim()}".`
         );
         await onRefreshRea().catch(() => {});
+        return;
+      }
+
+      if (
+        governancePolicy.blockOnHighRiskExposure &&
+        governancePolicy.mode !== 'local-only' &&
+        inspectData.securityAudit?.riskLevel === 'high'
+      ) {
+        setScanElapsedMs(Math.round(performance.now() - overallStartedAt));
+        setScanPhase('error');
+        setErrorCode('GOVERNANCE_HIGH_RISK_BLOCKED');
+        setErrorMsg(
+          'Data Governance Policy ("Block on High-Risk Security Exposure") blocked external AI generation because REA detected high-risk security findings on the target site. Switch to Local-Only mode or review the Security Audit below.'
+        );
         return;
       }
 
@@ -290,9 +352,16 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
       if (data.inspection) {
         setInspection(data.inspection);
       }
+      if (data.governance) {
+        setGovernanceAudit(data.governance);
+      }
+      if (Array.isArray(data.credentialVault) && onSyncCredentialVault) {
+        onSyncCredentialVault(data.credentialVault);
+      }
       setScanElapsedMs(Math.round(performance.now() - overallStartedAt));
       if (!res.ok || !data.ok) {
         setScanPhase('error');
+        setErrorCode(data.code || null);
         setErrorMsg(data.error || 'Could not generate grounded test cases from REA inspection.');
         setCases([]);
         return;
@@ -302,12 +371,17 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
       setSelectedIds(new Set(nextCases.map((c) => c.id)));
       setGeneratorSource(data.generatorSource || null);
       setAgentLabelUsed(data.agentName || data.llmModel || null);
-      setAgentNotice(data.agentNotice || null);
+      setAgentNotice(
+        data.autoVaultedCount > 0
+          ? `${data.agentNotice ? `${data.agentNotice} ` : ''}Data Governance automatically encrypted ${data.autoVaultedCount} credential(s) into the local Vault ({{VAULT_*}}) so generated cases execute cleanly without storing plaintext secrets.`
+          : data.agentNotice || null
+      );
       setScanPhase('done');
       await onRefreshRea().catch(() => {});
     } catch (err) {
       setScanElapsedMs(Math.round(performance.now() - overallStartedAt));
       setScanPhase('error');
+      setErrorCode(null);
       setErrorMsg(err instanceof Error ? err.message : 'Failed to inspect and generate test cases.');
     } finally {
       setGenerating(false);
@@ -434,6 +508,7 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
           {
             browsers: targetBrowsers,
             browserMode: executionMode,
+            useReaAnalysis: true,
           }
         );
       }
@@ -619,12 +694,38 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
           value={prompt}
           onChange={(e) => {
             applyPromptWithAutoCategories(e.target.value);
-            if (errorMsg && /llm/i.test(errorMsg)) setErrorMsg(null);
+            if (errorMsg && /llm|governance/i.test(errorMsg)) setErrorMsg(null);
           }}
           placeholder="Example: Test login authentication flows on this site including valid login, wrong password handling, empty email/password validation, and field length limits."
         />
 
-        {!isLlmConfigured(llmConfig) && onConfigureLlm && !errorMsg && (
+        <GovernancePromptBanner
+          policy={governancePolicy}
+          matches={promptSecretScan.matches}
+          categories={promptSecretScan.categories}
+          protecting={protectingSecrets}
+          vaultCount={credentialVault.length}
+          onOpenGovernanceSettings={onOpenGovernanceSettings}
+          onProtectInVault={
+            onSaveVaultEntry
+              ? async () => {
+                  setProtectingSecrets(true);
+                  try {
+                    const nextText = await protectMatchesInPrompt(
+                      prompt,
+                      promptSecretScan.matches,
+                      onSaveVaultEntry
+                    );
+                    applyPromptWithAutoCategories(nextText);
+                  } finally {
+                    setProtectingSecrets(false);
+                  }
+                }
+              : undefined
+          }
+        />
+
+        {!llmBypassed && !isLlmConfigured(llmConfig) && onConfigureLlm && !errorMsg && (
           <LlmRequiredBanner
             message="LLM is not configured in Settings. Configure an AI provider and model to run REA AI Test Case Generation."
             onConfigureLlm={onConfigureLlm}
@@ -684,12 +785,19 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#DC2626]" />
               <span>{errorMsg}</span>
             </div>
-            {onConfigureLlm && (
+            {onConfigureLlm && errorCode === 'LLM_NOT_CONFIGURED' && (
               <Button size="sm" variant="primary" onClick={onConfigureLlm}>
                 <Sparkles className="h-3.5 w-3.5" />
                 Configure LLM
               </Button>
             )}
+            {onOpenGovernanceSettings &&
+              (errorCode === 'GOVERNANCE_BLOCKED' || errorCode === 'GOVERNANCE_HIGH_RISK_BLOCKED') && (
+                <Button size="sm" variant="secondary" onClick={onOpenGovernanceSettings}>
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Governance Policy &amp; Vault
+                </Button>
+              )}
           </div>
         )}
         {agentNotice && (
@@ -799,6 +907,55 @@ export const AiTestCaseGeneratorPanel: React.FC<AiTestCaseGeneratorPanelProps> =
                   />
                 </div>
               )}
+            </div>
+          )}
+
+          {inspection.securityAudit && inspection.securityAudit.findings.length > 0 && (
+            <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827]">
+                  <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                  <span>REA Passive Security &amp; Sensitive Data Audit</span>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                    inspection.securityAudit.riskLevel === 'high'
+                      ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                      : inspection.securityAudit.riskLevel === 'medium'
+                        ? 'bg-[#FEF3C7] text-[#92400E]'
+                        : 'bg-[#DCFCE7] text-[#15803D]'
+                  }`}
+                >
+                  Risk: {inspection.securityAudit.riskLevel}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {inspection.securityAudit.findings.map((f) => (
+                  <div
+                    key={f.id}
+                    className="rounded-[8px] border border-[#E5E7EB] bg-white px-2.5 py-2 text-[11px] space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#111827]">{f.title}</span>
+                      <span className="text-[10px] font-mono uppercase text-[#64748B]">
+                        {f.source} · {f.severity}
+                      </span>
+                    </div>
+                    <p className="text-[#475569]">{f.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {governanceAudit && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-[11px] text-[#166534]">
+              <span>
+                <strong>Governance Audit:</strong> Policy <code>{governanceAudit.mode}</code> · Zero-Retention:{' '}
+                <strong>{governanceAudit.zeroRetentionMode ? 'ON' : 'OFF'}</strong> · Raw Secrets Sent to LLM:{' '}
+                <strong>{governanceAudit.llmReceivedSecrets ? 'YES' : 'NO (0 bytes)'}</strong> · Redacted:{' '}
+                <strong>{governanceAudit.redactedCount}</strong>
+              </span>
             </div>
           )}
         </div>

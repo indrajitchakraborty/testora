@@ -366,6 +366,19 @@ export const ReaWebsiteScanner: React.FC<ReaWebsiteScannerProps> = ({
             </div>
             {inspection?.capabilities && (
               <div className="flex flex-wrap gap-1">
+                {inspection.securityAudit && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                      inspection.securityAudit.riskLevel === 'high'
+                        ? 'bg-[#EF4444]/30 text-[#FECACA]'
+                        : inspection.securityAudit.riskLevel === 'medium'
+                          ? 'bg-[#F59E0B]/30 text-[#FDE68A]'
+                          : 'bg-[#10B981]/30 text-[#A7F3D0]'
+                    }`}
+                  >
+                    Security: {inspection.securityAudit.riskLevel.toUpperCase()} ({inspection.securityAudit.findings.length})
+                  </span>
+                )}
                 {inspection.capabilities.hasLoginHints && (
                   <span className="px-1.5 py-0.5 rounded bg-[#635BFF]/30 text-[#C7D2FE] text-[10px]">
                     Auth Detected

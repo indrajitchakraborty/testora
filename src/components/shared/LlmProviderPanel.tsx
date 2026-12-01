@@ -142,6 +142,9 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
     setStatusMessage(null);
   };
 
+  const isVaultSentinel = apiKey === '__SAVED_IN_VAULT__';
+  const displayedApiKey = isVaultSentinel ? '' : apiKey;
+
   const handleFetchModels = async () => {
     setFetchingModels(true);
     setStatusMessage(null);
@@ -298,16 +301,26 @@ export const LlmProviderPanel: React.FC<LlmProviderPanelProps> = ({
 
       <FormField
         label="API Key"
-        required={preset.requiresApiKey}
-        hint={preset.requiresApiKey ? 'Stored locally on this machine' : 'Optional for local endpoints'}
+        required={preset.requiresApiKey && !isVaultSentinel}
+        hint={
+          isVaultSentinel
+            ? `Saved in encrypted server vault (${config.apiKeyMasked || '••••'}) — enter a new key only to replace it`
+            : preset.requiresApiKey
+              ? 'Encrypted locally on server (never stored in browser localStorage)'
+              : 'Optional for local endpoints'
+        }
       >
         <div className="relative">
           <input
             type={showKey ? 'text' : 'password'}
             className={`${inputClass} pr-10 font-mono text-xs`}
-            value={apiKey}
+            value={displayedApiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder={preset.placeholderKey}
+            placeholder={
+              isVaultSentinel
+                ? `Saved in vault (${config.apiKeyMasked || '••••••••'}) — leave blank to keep`
+                : preset.placeholderKey
+            }
           />
           <button
             type="button"

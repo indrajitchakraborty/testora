@@ -14,7 +14,7 @@ export function isLlmConfigured(config?: LlmConfig | null): boolean {
   if (!preset) return false;
   const effectiveBaseUrl = (config.baseUrl || preset.defaultBaseUrl || '').trim();
   if (!effectiveBaseUrl) return false;
-  if (preset.requiresApiKey && !config.apiKey?.trim()) return false;
+  if (preset.requiresApiKey && !config.apiKey?.trim() && !config.apiKeyConfigured) return false;
   return true;
 }
 

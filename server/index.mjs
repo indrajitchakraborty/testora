@@ -24,6 +24,7 @@ import {
 import {
   launchPlaywrightBrowserSession,
   planWebSteps,
+  parseWebStepsDeterministic,
   runPlaywrightCliSession,
 } from './web-runner.mjs';
 import {
@@ -44,6 +45,23 @@ import { mountLlmBridgeRoutes } from './llm-bridge.mjs';
 import { getReaStatus, runReaDoctor, sharedReaClient } from './rea-client.mjs';
 import { formatInspectionForPrompt, inspectWebsiteWithPlaywrightAndRea } from './website-inspector.mjs';
 import { generateGroundedTestCases } from './test-case-generator.mjs';
+import {
+  DEFAULT_GOVERNANCE_POLICY,
+  ZERO_RETENTION_SYSTEM_DIRECTIVE,
+  autoVaultIssuedSecrets,
+  createEphemeralGovernanceSession,
+  decryptVaultEntriesForExecution,
+  encryptLlmConfigForStorage,
+  evaluateHighRiskExposureDecision,
+  mergeVaultForStorage,
+  normalizeGovernancePolicy,
+  normalizeVaultPlaceholder,
+  replaceTokensWithVaultPlaceholders,
+  resolveLlmConfig,
+  sanitizeStateForClient,
+  sanitizeVaultForClient,
+  scanPromptForSensitivePreview,
+} from './security-governance.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -169,6 +187,8 @@ const DEFAULT_STATE = {
   apiEnvironments: [],
   apiRuns: [],
   llmConfig: DEFAULT_LLM_CONFIG,
+  governancePolicy: DEFAULT_GOVERNANCE_POLICY,
+  credentialVault: [],
   preferences: {
     compactDensity: false,
     autoSaveTests: true,
@@ -214,6 +234,8 @@ async function readState() {
       webSuites: Array.isArray(parsed.webSuites) ? parsed.webSuites : [],
       webBatchRuns: Array.isArray(parsed.webBatchRuns) ? parsed.webBatchRuns : [],
       llmConfig: { ...DEFAULT_LLM_CONFIG, ...(parsed.llmConfig || {}) },
+      governancePolicy: normalizeGovernancePolicy(parsed.governancePolicy),
+      credentialVault: Array.isArray(parsed.credentialVault) ? parsed.credentialVault : [],
       preferences: { ...DEFAULT_STATE.preferences, ...(parsed.preferences || {}) },
     };
   } catch {
@@ -245,6 +267,8 @@ async function writeStateUnlocked(nextState) {
     webRuns: compactRunScreenshotsForPersistence(nextState?.webRuns || []).slice(0, 120),
     webBatchRuns: (nextState?.webBatchRuns || []).slice(0, 60),
     llmConfig: { ...DEFAULT_LLM_CONFIG, ...(nextState?.llmConfig || {}) },
+    governancePolicy: normalizeGovernancePolicy(nextState?.governancePolicy),
+    credentialVault: Array.isArray(nextState?.credentialVault) ? nextState.credentialVault : [],
     preferences: { ...DEFAULT_STATE.preferences, ...(nextState?.preferences || {}) },
   };
   const tempPath = `${STATE_FILE}.${process.pid}.${crypto.randomUUID().slice(0, 8)}.tmp`;
@@ -373,7 +397,15 @@ async function fetchProviderModels({ providerId, baseUrl, apiKey }) {
   }
 }
 
-async function callLlmChat({ llmConfig, systemPrompt, userPrompt, temperature = 0.1, timeoutMs = 25000, jsonMode = false }) {
+async function callLlmChat({
+  llmConfig,
+  systemPrompt,
+  userPrompt,
+  temperature = 0.1,
+  timeoutMs = 25000,
+  jsonMode = false,
+  zeroRetention = true,
+}) {
   const cfg = llmConfig || {};
   const preset = getProviderPreset(cfg.providerId || 'openai');
   const cleanBase = normalizeBaseUrl(cfg.baseUrl, preset.defaultBaseUrl);
@@ -386,6 +418,11 @@ async function callLlmChat({ llmConfig, systemPrompt, userPrompt, temperature = 
   if (preset.requiresApiKey && !apiKey) {
     throw new Error(`API key is required for ${preset.name}.`);
   }
+
+  const effectiveSystemPrompt =
+    zeroRetention && !String(systemPrompt || '').includes('[DATA GOVERNANCE')
+      ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n${systemPrompt || ''}`.trim()
+      : systemPrompt;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Math.max(20000, Number(timeoutMs) || 25000));
@@ -402,7 +439,7 @@ async function callLlmChat({ llmConfig, systemPrompt, userPrompt, temperature = 
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
+          systemInstruction: { parts: [{ text: effectiveSystemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig,
         }),
@@ -428,7 +465,7 @@ async function callLlmChat({ llmConfig, systemPrompt, userPrompt, temperature = 
           model,
           max_tokens: 1500,
           temperature,
-          system: systemPrompt,
+          system: effectiveSystemPrompt,
           messages: [{ role: 'user', content: userPrompt }],
         }),
       });
@@ -450,18 +487,23 @@ async function callLlmChat({ llmConfig, systemPrompt, userPrompt, temperature = 
       headers['X-Title'] = 'Testora';
     }
 
+    const bodyPayload = {
+      model,
+      temperature,
+      messages: [
+        { role: 'system', content: effectiveSystemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+    };
+    if (zeroRetention && (cfg.providerId === 'openai' || cleanBase.includes('api.openai.com'))) {
+      bodyPayload.store = false;
+    }
+
     const resp = await fetch(`${cleanBase}/chat/completions`, {
       method: 'POST',
       headers,
       signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        temperature,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
+      body: JSON.stringify(bodyPayload),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -672,18 +714,33 @@ function parseApiAssertionsDeterministic(instructions, responseMeta) {
   return assertions;
 }
 
-async function evaluateApiAssertionsWithOptionalLlm(instructions, responseMeta, llmConfig) {
+async function evaluateApiAssertionsWithOptionalLlm(
+  instructions,
+  responseMeta,
+  llmConfig,
+  governancePolicy = DEFAULT_GOVERNANCE_POLICY,
+  decryptedVaultEntries = []
+) {
   const deterministic = parseApiAssertionsDeterministic(instructions, responseMeta);
   if (!instructions?.trim() || !isLlmReady(llmConfig)) {
     return deterministic;
   }
 
+  const govSession = createEphemeralGovernanceSession(governancePolicy, decryptedVaultEntries);
   try {
+    const safeInstructions = govSession.sanitizeForLlm(instructions);
+    const safeBodyPreview = govSession.sanitizeForLlm((responseMeta.bodyText || '').slice(0, 1500));
+    const govDecision = govSession.evaluateDecision();
+    if (!govDecision.allowed || govDecision.forceLocalDeterministic) {
+      return deterministic;
+    }
+
     const raw = await callLlmChat({
       llmConfig,
+      zeroRetention: governancePolicy?.zeroRetentionMode !== false,
       systemPrompt:
         'You convert API validation instructions into a JSON array of assertions. Each item must have: {"type":"status_code"|"json_field"|"response_time"|"body_match","label":"...","field":"optional dot path","expected":"string"}. Return ONLY a valid JSON array.',
-      userPrompt: `Instructions:\n${instructions}\n\nActual HTTP Status: ${responseMeta.status}\nResponse Body Preview:\n${(responseMeta.bodyText || '').slice(0, 1500)}`,
+      userPrompt: `Instructions:\n${safeInstructions}\n\nActual HTTP Status: ${responseMeta.status}\nResponse Body Preview:\n${safeBodyPreview}`,
     });
     const specs = extractJsonArray(raw);
     if (!Array.isArray(specs) || specs.length === 0) return deterministic;
@@ -754,10 +811,12 @@ async function evaluateApiAssertionsWithOptionalLlm(instructions, responseMeta, 
         passed: bodyMatch,
       };
     });
-  } catch {
-    return deterministic;
+    } catch {
+      return deterministic;
+    } finally {
+      govSession.destroy();
+    }
   }
-}
 
 /* -------------------------------------------------------------------------- */
 /*                       REAL PLAYWRIGHT WEB EXECUTION                        */
@@ -861,6 +920,7 @@ async function executeWebRunAsync(execState, params) {
     skipTestStatusUpdate = false,
     sharedPlanPromise = null,
     sharedInspectionPromise = null,
+    sharedGovernanceSession = null,
     enableReaInspection = true,
     stateSnapshot = null,
     emitPreviewFrame = () => {},
@@ -870,7 +930,21 @@ async function executeWebRunAsync(execState, params) {
   const effectiveEmitPreview = executionMode === 'Headed' ? emitPreviewFrame : () => {};
 
   const currentState = stateSnapshot || (await readState());
-  const activeLlm = isLlmReady(llmConfig) ? llmConfig : currentState.llmConfig;
+  const activeLlm = await resolveLlmConfig(llmConfig, currentState.llmConfig);
+  const governancePolicy = normalizeGovernancePolicy(currentState.governancePolicy);
+  const ownsGovernanceSession = !sharedGovernanceSession;
+  const governanceSession =
+    sharedGovernanceSession ||
+    createEphemeralGovernanceSession(
+      governancePolicy,
+      await decryptVaultEntriesForExecution(currentState.credentialVault || [])
+    );
+  // Pre-scan instructions & url so session knows all raw secrets from the start
+  if (ownsGovernanceSession) {
+    governanceSession.sanitizeForLlm(instructions || '');
+    governanceSession.sanitizeForLlm(url || '');
+  }
+
   const selectedSkill =
     engine === 'playwright-cli'
       ? await resolveSelectedSkill(cliSkillId || currentState.preferences?.selectedCliSkillId)
@@ -924,264 +998,311 @@ async function executeWebRunAsync(execState, params) {
   let plan;
   let siteInspection = null;
   try {
-    const inspectionPromise =
-      sharedInspectionPromise ||
-      (enableReaInspection && String(instructions || '').trim()
-        ? inspectWebsiteWithPlaywrightAndRea({ url, timeoutMs: 18000, includeRea: true, logs })
-        : Promise.resolve(null));
+    try {
+      const inspectionPromise =
+        sharedInspectionPromise ||
+        (enableReaInspection
+          ? inspectWebsiteWithPlaywrightAndRea({
+              url,
+              timeoutMs: 18000,
+              includeRea: true,
+              includeSecurityAudit: governancePolicy.reaSecurityAudit !== false,
+              logs,
+            })
+          : Promise.resolve(null));
 
-    if (!sharedPlanPromise) {
-      siteInspection = await inspectionPromise.catch(() => null);
-      if (siteInspection) {
-        run.inspectionSummary = {
-          reachable: siteInspection.reachable,
-          finalUrl: siteInspection.finalUrl,
-          statusCode: siteInspection.statusCode,
-          title: siteInspection.title,
-          formsCount: siteInspection.dom?.forms?.length || 0,
-          inputsCount: siteInspection.dom?.inputs?.length || 0,
-          buttonsCount: siteInspection.dom?.buttons?.length || 0,
-          linksCount: siteInspection.dom?.links?.length || 0,
-          screenshotUrl: siteInspection.screenshotUrl || null,
-        };
-        if (siteInspection.reaAnalysis) {
-          run.reaAnalysis = {
-            connected: siteInspection.reaAnalysis.connected,
-            durationMs: siteInspection.reaAnalysis.durationMs,
-            toolsUsed: siteInspection.reaAnalysis.toolsUsed || [],
-            evidenceIds: siteInspection.reaAnalysis.evidenceIds || [],
-            accessibilityNodeCount: siteInspection.reaAnalysis.pageInspection?.accessibilityNodeCount ?? null,
-            networkRequestCount: siteInspection.reaAnalysis.pageInspection?.networkRequestCount ?? 0,
-            endpointCandidates: siteInspection.reaAnalysis.bundleAnalysis?.endpointCandidates?.slice(0, 10) || [],
-            error: siteInspection.reaAnalysis.error || null,
+      if (!sharedPlanPromise) {
+        siteInspection = await inspectionPromise.catch(() => null);
+        if (siteInspection) {
+          run.inspectionSummary = {
+            reachable: siteInspection.reachable,
+            finalUrl: governanceSession.maskTextForStorage(siteInspection.finalUrl || ''),
+            statusCode: siteInspection.statusCode,
+            title: siteInspection.title,
+            formsCount: siteInspection.dom?.forms?.length || 0,
+            inputsCount: siteInspection.dom?.inputs?.length || 0,
+            buttonsCount: siteInspection.dom?.buttons?.length || 0,
+            linksCount: siteInspection.dom?.links?.length || 0,
+            screenshotUrl: siteInspection.screenshotUrl || null,
           };
+          if (siteInspection.reaAnalysis) {
+            run.reaAnalysis = {
+              connected: siteInspection.reaAnalysis.connected,
+              durationMs: siteInspection.reaAnalysis.durationMs,
+              toolsUsed: siteInspection.reaAnalysis.toolsUsed || [],
+              evidenceIds: siteInspection.reaAnalysis.evidenceIds || [],
+              accessibilityNodeCount: siteInspection.reaAnalysis.pageInspection?.accessibilityNodeCount ?? null,
+              networkRequestCount: siteInspection.reaAnalysis.pageInspection?.networkRequestCount ?? 0,
+              endpointCandidates: siteInspection.reaAnalysis.bundleAnalysis?.endpointCandidates?.slice(0, 10) || [],
+              securityAudit: siteInspection.securityAudit || null,
+              error: siteInspection.reaAnalysis.error || null,
+            };
+          }
+          logs.push(
+            `[${new Date().toISOString()}] Site Inspection: ${run.inspectionSummary.finalUrl} (${run.inspectionSummary.inputsCount} inputs, ${run.inspectionSummary.buttonsCount} buttons, ${run.inspectionSummary.linksCount} links) · REA: ${
+              run.reaAnalysis?.connected
+                ? `Connected (${run.reaAnalysis.toolsUsed.join(', ')})`
+                : run.reaAnalysis?.error || 'Unavailable'
+            }${siteInspection.securityAudit ? ` · Security Risk: ${siteInspection.securityAudit.riskLevel}` : ''}`
+          );
+          emitRunEvent(execState);
+
+          const highRiskDecision = evaluateHighRiskExposureDecision(governancePolicy, siteInspection);
+          if (!highRiskDecision.allowed) {
+            const err = new Error(highRiskDecision.error);
+            err.code = highRiskDecision.code;
+            throw err;
+          }
         }
-        logs.push(
-          `[${new Date().toISOString()}] Site Inspection: ${siteInspection.finalUrl} (${run.inspectionSummary.inputsCount} inputs, ${run.inspectionSummary.buttonsCount} buttons, ${run.inspectionSummary.linksCount} links) · REA: ${
-            run.reaAnalysis?.connected
-              ? `Connected (${run.reaAnalysis.toolsUsed.join(', ')})`
-              : run.reaAnalysis?.error || 'Unavailable'
-          }`
-        );
-        emitRunEvent(execState);
+        const inspectionContext = siteInspection?.reachable
+          ? formatInspectionForPrompt(siteInspection, governanceSession)
+          : '';
+        plan = await planWebSteps({
+          instructions,
+          assertions,
+          baseUrl: url,
+          llmConfig: activeLlm,
+          selectedSkill,
+          engine,
+          browser,
+          executionMode,
+          timeoutMs,
+          maxRetries,
+          mcpServerName: effectiveMcpServer?.name || '',
+          mcpTools: engine === 'playwright-mcp' ? effectiveMcpServer?.tools || [] : [],
+          aiAgentId,
+          inspectionContext,
+          governanceSession,
+          governancePolicy,
+          isLlmReady,
+          callLlmChat,
+          extractJsonArray,
+        });
+      } else {
+        const [resolvedInspection, resolvedPlan] = await Promise.all([
+          inspectionPromise.catch(() => null),
+          sharedPlanPromise,
+        ]);
+        siteInspection = resolvedInspection;
+        plan = resolvedPlan;
+        if (siteInspection) {
+          run.inspectionSummary = {
+            reachable: siteInspection.reachable,
+            finalUrl: governanceSession.maskTextForStorage(siteInspection.finalUrl || ''),
+            statusCode: siteInspection.statusCode,
+            title: siteInspection.title,
+            formsCount: siteInspection.dom?.forms?.length || 0,
+            inputsCount: siteInspection.dom?.inputs?.length || 0,
+            buttonsCount: siteInspection.dom?.buttons?.length || 0,
+            linksCount: siteInspection.dom?.links?.length || 0,
+            screenshotUrl: siteInspection.screenshotUrl || null,
+          };
+          if (siteInspection.reaAnalysis) {
+            run.reaAnalysis = {
+              connected: siteInspection.reaAnalysis.connected,
+              durationMs: siteInspection.reaAnalysis.durationMs,
+              toolsUsed: siteInspection.reaAnalysis.toolsUsed || [],
+              evidenceIds: siteInspection.reaAnalysis.evidenceIds || [],
+              accessibilityNodeCount: siteInspection.reaAnalysis.pageInspection?.accessibilityNodeCount ?? null,
+              networkRequestCount: siteInspection.reaAnalysis.pageInspection?.networkRequestCount ?? 0,
+              endpointCandidates: siteInspection.reaAnalysis.bundleAnalysis?.endpointCandidates?.slice(0, 10) || [],
+              securityAudit: siteInspection.securityAudit || null,
+              error: siteInspection.reaAnalysis.error || null,
+            };
+          }
+        }
       }
-      const inspectionContext = siteInspection?.reachable ? formatInspectionForPrompt(siteInspection) : '';
-      plan = await planWebSteps({
-        instructions,
-        assertions,
-        baseUrl: url,
-        llmConfig: activeLlm,
-        selectedSkill,
-        engine,
-        browser,
-        executionMode,
-        timeoutMs,
-        maxRetries,
-        mcpServerName: effectiveMcpServer?.name || '',
-        mcpTools: engine === 'playwright-mcp' ? effectiveMcpServer?.tools || [] : [],
-        aiAgentId,
-        inspectionContext,
-        isLlmReady,
-        callLlmChat,
-        extractJsonArray,
+      if (plan?.understanding) {
+        run.aiPlanSummary = governanceSession.maskTextForStorage(plan.understanding);
+      }
+      run.governance = governanceSession.getSummary({
+        localFallbackUsed: Boolean(plan?.localFallbackUsed),
+        reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
       });
-    } else {
-      const [resolvedInspection, resolvedPlan] = await Promise.all([
-        inspectionPromise.catch(() => null),
-        sharedPlanPromise,
-      ]);
-      siteInspection = resolvedInspection;
-      plan = resolvedPlan;
-      if (siteInspection) {
-        run.inspectionSummary = {
-          reachable: siteInspection.reachable,
-          finalUrl: siteInspection.finalUrl,
-          statusCode: siteInspection.statusCode,
-          title: siteInspection.title,
-          formsCount: siteInspection.dom?.forms?.length || 0,
-          inputsCount: siteInspection.dom?.inputs?.length || 0,
-          buttonsCount: siteInspection.dom?.buttons?.length || 0,
-          linksCount: siteInspection.dom?.links?.length || 0,
-          screenshotUrl: siteInspection.screenshotUrl || null,
-        };
-        if (siteInspection.reaAnalysis) {
-          run.reaAnalysis = {
-            connected: siteInspection.reaAnalysis.connected,
-            durationMs: siteInspection.reaAnalysis.durationMs,
-            toolsUsed: siteInspection.reaAnalysis.toolsUsed || [],
-            evidenceIds: siteInspection.reaAnalysis.evidenceIds || [],
-            accessibilityNodeCount: siteInspection.reaAnalysis.pageInspection?.accessibilityNodeCount ?? null,
-            networkRequestCount: siteInspection.reaAnalysis.pageInspection?.networkRequestCount ?? 0,
-            endpointCandidates: siteInspection.reaAnalysis.bundleAnalysis?.endpointCandidates?.slice(0, 10) || [],
-            error: siteInspection.reaAnalysis.error || null,
-          };
-        }
+      logs.push(
+        `[${new Date().toISOString()}] Governance Audit: mode=${run.governance.mode}, zeroRetention=${run.governance.zeroRetentionMode}, redactedSecrets=${run.governance.redactedCount}, llmReceivedSecrets=false`
+      );
+    } catch (err) {
+      const browserSession = await browserSessionPromise?.catch(() => null);
+      const browserInstance = browserSession?.browserInstance || execState.browserInstance;
+      if (browserSession?.previewStreamer) {
+        await browserSession.previewStreamer.stop().catch(() => {});
       }
+      if (browserInstance?.isConnected()) await browserInstance.close().catch(() => {});
+      execState.browserInstance = null;
+      execState.previewFrame = null;
+      execState.previewFrameType = null;
+      throw err;
     }
-    if (plan?.understanding) {
-      run.aiPlanSummary = plan.understanding;
-    }
-  } catch (err) {
-    const browserSession = await browserSessionPromise?.catch(() => null);
-    const browserInstance = browserSession?.browserInstance || execState.browserInstance;
-    if (browserSession?.previewStreamer) {
-      await browserSession.previewStreamer.stop().catch(() => {});
-    }
-    if (browserInstance?.isConnected()) await browserInstance.close().catch(() => {});
-    execState.browserInstance = null;
-    execState.previewFrame = null;
-    execState.previewFrameType = null;
-    throw err;
-  }
-  const plannedSteps = Array.isArray(plan.steps) ? plan.steps.map((s) => ({ ...s })) : [];
-  const { planner, agentName, bridgeCalls, agentFallbackError } = plan;
+    const plannedSteps = Array.isArray(plan.steps) ? plan.steps.map((s) => ({ ...s })) : [];
+    const runtimeSteps = Array.isArray(plan.runtimeSteps)
+      ? plan.runtimeSteps.map((s) => ({ ...s }))
+      : plannedSteps.map((s) => governanceSession.rehydrateStepForRuntime(s));
+    const { planner, agentName, bridgeCalls, agentFallbackError } = plan;
 
-  if (bridgeCalls > 0) {
-    run.bridgeCalls = bridgeCalls;
-  }
+    if (bridgeCalls > 0) {
+      run.bridgeCalls = bridgeCalls;
+    }
 
-  if (agentFallbackError) {
-    run.aiAgentFallbackReason = agentFallbackError;
+    if (agentFallbackError) {
+      run.aiAgentFallbackReason = governanceSession.maskTextForStorage(agentFallbackError);
+      logs.push(
+        governanceSession.maskTextForStorage(
+          `[${new Date().toISOString()}] AI Agent "${agentMeta.name}" notice: ${agentFallbackError} — using ${
+            planner === 'llm' ? `Application LLM (${activeLlm.providerId}/${activeLlm.model})` : 'Natural-language parser'
+          }.`
+        )
+      );
+    }
     logs.push(
-      `[${new Date().toISOString()}] AI Agent "${agentMeta.name}" notice: ${agentFallbackError} — using ${
-        planner === 'llm' ? `Application LLM (${activeLlm.providerId}/${activeLlm.model})` : 'Natural-language parser'
-      }.`
+      `[${new Date().toISOString()}] Action planner: ${
+        planner === 'agent'
+          ? `AI Agent (${agentName || agentMeta.name}${bridgeCalls ? ` · ${activeLlm.providerId}/${activeLlm.model}` : ''})`
+          : planner === 'llm'
+            ? `LLM (${activeLlm.providerId}/${activeLlm.model})`
+            : plan?.localFallbackUsed
+              ? 'Local-Only Governed Parser (no external LLM)'
+              : 'Natural-language parser'
+      } (${plannedSteps.length} steps${assertions.length ? `, ${assertions.filter((a) => a.enabled !== false).length} assertions` : ''})`
     );
-  }
-  logs.push(
-    `[${new Date().toISOString()}] Action planner: ${
-      planner === 'agent'
-        ? `AI Agent (${agentName || agentMeta.name}${bridgeCalls ? ` · ${activeLlm.providerId}/${activeLlm.model}` : ''})`
-        : planner === 'llm'
-          ? `LLM (${activeLlm.providerId}/${activeLlm.model})`
-          : 'Natural-language parser'
-    } (${plannedSteps.length} steps${assertions.length ? `, ${assertions.filter((a) => a.enabled !== false).length} assertions` : ''})`
-  );
 
-  run.steps = plannedSteps.map((s) => ({
-    stepNumber: s.stepNumber,
-    action: s.action,
-    status: 'Pending',
-    durationMs: 0,
-    ...(s.expected ? { expected: s.expected } : {}),
-    ...(run.skillUsed ? { skillUsed: run.skillUsed } : {}),
-  }));
-  emitRunEvent(execState);
+    run.steps = plannedSteps.map((s) => ({
+      stepNumber: s.stepNumber,
+      action: s.action,
+      status: 'Pending',
+      durationMs: 0,
+      ...(s.expected ? { expected: s.expected } : {}),
+      ...(run.skillUsed ? { skillUsed: run.skillUsed } : {}),
+    }));
+    emitRunEvent(execState);
 
-  if (engine === 'playwright-mcp') {
-    if (!effectiveMcpServer) {
-      const msg =
-        'No Playwright MCP server selected or configured. Configure and connect one under Playwright MCP or switch to Playwright CLI.';
-      run.steps[0].status = 'Failed';
-      run.steps[0].error = msg;
-      run.steps[0].detail = msg;
-      for (let j = 1; j < run.steps.length; j++) run.steps[j].status = 'Skipped';
-      run.errors.push(msg);
-      logs.push(`[${new Date().toISOString()}] ERROR: ${msg}`);
+    if (engine === 'playwright-mcp') {
+      if (!effectiveMcpServer) {
+        const msg =
+          'No Playwright MCP server selected or configured. Configure and connect one under Playwright MCP or switch to Playwright CLI.';
+        run.steps[0].status = 'Failed';
+        run.steps[0].error = msg;
+        run.steps[0].detail = msg;
+        for (let j = 1; j < run.steps.length; j++) run.steps[j].status = 'Skipped';
+        run.errors.push(msg);
+        logs.push(`[${new Date().toISOString()}] ERROR: ${msg}`);
+      } else {
+        await runPlaywrightMcpSession({
+          execState,
+          mcpServer: effectiveMcpServer,
+          plannedSteps,
+          runtimeSteps,
+          assertions,
+          targetUrl: url,
+          browser,
+          executionMode,
+          timeoutMs,
+          maxRetries,
+          governanceSession,
+          emitRunEvent,
+          emitPreviewFrame: effectiveEmitPreview,
+        });
+      }
     } else {
-      await runPlaywrightMcpSession({
+      await runPlaywrightCliSession({
         execState,
-        mcpServer: effectiveMcpServer,
         plannedSteps,
+        runtimeSteps,
         assertions,
         targetUrl: url,
         browser,
         executionMode,
         timeoutMs,
         maxRetries,
+        selectedSkill,
+        browserSessionPromise,
+        governanceSession,
         emitRunEvent,
         emitPreviewFrame: effectiveEmitPreview,
       });
     }
-  } else {
-    await runPlaywrightCliSession({
-      execState,
-      plannedSteps,
-      assertions,
-      targetUrl: url,
-      browser,
-      executionMode,
-      timeoutMs,
-      maxRetries,
-      selectedSkill,
-      browserSessionPromise,
-      emitRunEvent,
-      emitPreviewFrame: effectiveEmitPreview,
-    });
-  }
 
-  run.durationMs = Math.max(50, Math.round(performance.now() - startedAtPerf));
-  run.completedAt = new Date().toISOString();
-  const anyAssertionFailed = (run.assertions || []).some((a) => !a.passed);
-  if (execState.stopped) {
-    run.status = 'Stopped';
-  } else {
-    run.status = run.steps.some((s) => s.status === 'Failed') || anyAssertionFailed ? 'Failed' : 'Passed';
-  }
-  logs.push(`[${run.completedAt}] Execution finished with status: ${run.status} (${run.durationMs}ms)`);
+    run.durationMs = Math.max(50, Math.round(performance.now() - startedAtPerf));
+    run.completedAt = new Date().toISOString();
+    const anyAssertionFailed = (run.assertions || []).some((a) => !a.passed);
+    if (execState.stopped) {
+      run.status = 'Stopped';
+    } else {
+      run.status = run.steps.some((s) => s.status === 'Failed') || anyAssertionFailed ? 'Failed' : 'Passed';
+    }
+    logs.push(`[${run.completedAt}] Execution finished with status: ${run.status} (${run.durationMs}ms)`);
 
-  // Generate instant HTML report before completing SSE stream; render PDF in background
-  try {
-    const reportFiles = await generateRunHtmlReportOnly(run);
-    run.reportFiles = reportFiles;
-    logs.push(`[${new Date().toISOString()}] Generated HTML report (${reportFiles.htmlUrl})`);
-  } catch (err) {
-    logs.push(`[${new Date().toISOString()}] Report generation warning: ${err?.message || 'Failed to generate report.'}`);
-  }
+    // Scrub all run text fields before HTML/PDF reporting & persistence
+    const maskedRun = governanceSession.maskRunForStorage(run);
+    Object.assign(run, maskedRun);
 
-  if (!skipStatePersist) {
-    // Persist final run & test/test-case status BEFORE closing SSE stream so /api/state is always consistent
-    await withStateLock(async () => {
-      const latestState = await readState();
-      const updatedRuns = [run, ...latestState.webRuns.filter((r) => r.id !== run.id)].slice(0, 120);
-      const updatedTests = skipTestStatusUpdate
-        ? latestState.webTests
-        : latestState.webTests.map((t) =>
-            t.id === run.testId ? { ...t, lastStatus: run.status, lastExecutedAt: run.completedAt } : t
-          );
-      const updatedTestCases = skipTestStatusUpdate
-        ? latestState.webTestCases || []
-        : (latestState.webTestCases || []).map((tc) =>
-            tc.id === run.testId
-              ? { ...tc, lastStatus: run.status, lastExecutedAt: run.completedAt, lastRunId: run.id }
-              : tc
-          );
-      await writeStateUnlocked({
-        ...latestState,
-        webRuns: updatedRuns,
-        webTests: updatedTests,
-        webTestCases: updatedTestCases,
-      });
-    });
-  }
-
-  emitRunEvent(execState);
-
-  for (const sub of execState.subscribers) {
+    // Generate instant HTML report before completing SSE stream; render PDF in background
     try {
-      sub.write('event: done\ndata: {}\n\n');
-      sub.end();
-    } catch {
-      // ignore
+      const reportFiles = await generateRunHtmlReportOnly(run);
+      run.reportFiles = reportFiles;
+      logs.push(`[${new Date().toISOString()}] Generated HTML report (${reportFiles.htmlUrl})`);
+    } catch (err) {
+      logs.push(`[${new Date().toISOString()}] Report generation warning: ${err?.message || 'Failed to generate report.'}`);
+    }
+
+    if (!skipStatePersist) {
+      // Persist final run & test/test-case status BEFORE closing SSE stream so /api/state is always consistent
+      await withStateLock(async () => {
+        const latestState = await readState();
+        const updatedRuns = [run, ...latestState.webRuns.filter((r) => r.id !== run.id)].slice(0, 120);
+        const updatedTests = skipTestStatusUpdate
+          ? latestState.webTests
+          : latestState.webTests.map((t) =>
+              t.id === run.testId ? { ...t, lastStatus: run.status, lastExecutedAt: run.completedAt } : t
+            );
+        const updatedTestCases = skipTestStatusUpdate
+          ? latestState.webTestCases || []
+          : (latestState.webTestCases || []).map((tc) =>
+              tc.id === run.testId
+                ? { ...tc, lastStatus: run.status, lastExecutedAt: run.completedAt, lastRunId: run.id }
+                : tc
+            );
+        await writeStateUnlocked({
+          ...latestState,
+          webRuns: updatedRuns,
+          webTests: updatedTests,
+          webTestCases: updatedTestCases,
+        });
+      });
+    }
+
+    emitRunEvent(execState);
+
+    for (const sub of execState.subscribers) {
+      try {
+        sub.write('event: done\ndata: {}\n\n');
+        sub.end();
+      } catch {
+        // ignore
+      }
+    }
+    execState.subscribers.clear();
+
+    // Render PDF report asynchronously so it never blocks execution completion or parallel workers
+    void generateRunPdfReportOnly(run)
+      .then(async (pdfReportFiles) => {
+        run.reportFiles = pdfReportFiles;
+        if (!skipStatePersist) {
+          await withStateLock(async () => {
+            const latestState = await readState();
+            const updatedRuns = latestState.webRuns.map((r) =>
+              r.id === run.id ? { ...r, reportFiles: pdfReportFiles } : r
+            );
+            await writeStateUnlocked({ ...latestState, webRuns: updatedRuns });
+          });
+        }
+      })
+      .catch(() => {});
+  } finally {
+    if (ownsGovernanceSession) {
+      governanceSession.destroy();
     }
   }
-  execState.subscribers.clear();
-
-  // Render PDF report asynchronously so it never blocks execution completion or parallel workers
-  void generateRunPdfReportOnly(run)
-    .then(async (pdfReportFiles) => {
-      run.reportFiles = pdfReportFiles;
-      if (!skipStatePersist) {
-        await withStateLock(async () => {
-          const latestState = await readState();
-          const updatedRuns = latestState.webRuns.map((r) =>
-            r.id === run.id ? { ...r, reportFiles: pdfReportFiles } : r
-          );
-          await writeStateUnlocked({ ...latestState, webRuns: updatedRuns });
-        });
-      }
-    })
-    .catch(() => {});
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1199,31 +1320,138 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/state', async (_req, res) => {
   const state = await readState();
-  res.json({
+  const safeState = await sanitizeStateForClient({
     ...state,
     webRuns: compactRunScreenshotsForPersistence(state.webRuns || []),
   });
+  res.json(safeState);
 });
 
 app.put('/api/state', async (req, res) => {
   const body = req.body || {};
-  const next = await withStateLock(async () => {
+  const saved = await withStateLock(async () => {
     const current = await readState();
+    const nextLlm = body.llmConfig
+      ? await encryptLlmConfigForStorage(body.llmConfig, current.llmConfig)
+      : current.llmConfig;
+    const nextVault = Array.isArray(body.credentialVault)
+      ? await mergeVaultForStorage(body.credentialVault, current.credentialVault || [])
+      : current.credentialVault || [];
+    const nextPolicy = body.governancePolicy
+      ? normalizeGovernancePolicy(body.governancePolicy)
+      : normalizeGovernancePolicy(current.governancePolicy);
+
     const merged = {
       ...current,
       ...body,
+      llmConfig: nextLlm,
+      governancePolicy: nextPolicy,
+      credentialVault: nextVault,
       // Keep webRuns and webBatchRuns server-authoritative so stale client snapshots never drop runs or resurrect deleted runs
       webRuns: current.webRuns || [],
       webBatchRuns: current.webBatchRuns || [],
     };
     return writeStateUnlocked(merged);
   });
-  res.json(next);
+  res.json(await sanitizeStateForClient(saved));
 });
 
 app.post('/api/state/reset', async (_req, res) => {
   const next = await writeState(structuredClone(DEFAULT_STATE));
-  res.json(next);
+  res.json(await sanitizeStateForClient(next));
+});
+
+/* ----------------------- SECURITY & GOVERNANCE APIs ----------------------- */
+
+app.post('/api/governance/scan-prompt', async (req, res) => {
+  const { text = '', policy = null } = req.body || {};
+  const state = await readState();
+  const effectivePolicy = normalizeGovernancePolicy(policy || state.governancePolicy);
+  const scan = scanPromptForSensitivePreview(String(text || ''), effectivePolicy);
+  res.json({
+    ok: true,
+    policy: effectivePolicy,
+    ...scan,
+  });
+});
+
+app.post('/api/governance/policy', async (req, res) => {
+  const nextPolicy = normalizeGovernancePolicy(req.body?.policy || req.body || {});
+  const saved = await withStateLock(async () => {
+    const current = await readState();
+    return writeStateUnlocked({
+      ...current,
+      governancePolicy: nextPolicy,
+    });
+  });
+  res.json({ ok: true, governancePolicy: saved.governancePolicy });
+});
+
+app.post('/api/governance/vault', async (req, res) => {
+  const { action = 'save', entry = null, id = '' } = req.body || {};
+  const saved = await withStateLock(async () => {
+    const current = await readState();
+    const existing = Array.isArray(current.credentialVault) ? current.credentialVault : [];
+    let nextVault = existing;
+
+    if (action === 'delete' && id) {
+      nextVault = existing.filter((v) => v.id !== id);
+    } else if (entry && (entry.name || entry.placeholder)) {
+      const entryId = entry.id || `vault_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
+      const placeholder = normalizeVaultPlaceholder(entry.placeholder || entry.name);
+      const filtered = existing.filter((v) => v.id !== entryId);
+      const mergedItem = {
+        id: entryId,
+        name: String(entry.name || placeholder).trim(),
+        placeholder,
+        category: entry.category || 'credential',
+        description: String(entry.description || '').trim(),
+        value: entry.value,
+      };
+      nextVault = await mergeVaultForStorage([mergedItem, ...filtered], existing);
+    }
+
+    return writeStateUnlocked({
+      ...current,
+      credentialVault: nextVault,
+    });
+  });
+
+  const safe = await sanitizeStateForClient(saved);
+  res.json({ ok: true, credentialVault: safe.credentialVault });
+});
+
+app.post('/api/governance/protect-text', async (req, res) => {
+  const { text = '', url = '' } = req.body || {};
+  const result = await withStateLock(async () => {
+    const current = await readState();
+    const policy = normalizeGovernancePolicy(current.governancePolicy);
+    const decryptedVault = await decryptVaultEntriesForExecution(current.credentialVault || []);
+    const session = createEphemeralGovernanceSession(policy, decryptedVault);
+    try {
+      session.sanitizeForLlm(String(text || ''));
+      session.sanitizeForLlm(String(url || ''));
+      const { nextVault, secToVaultMap, rawToVaultMap } = await autoVaultIssuedSecrets(
+        session,
+        current.credentialVault || []
+      );
+      if (secToVaultMap.size > 0) {
+        await writeStateUnlocked({
+          ...current,
+          credentialVault: nextVault,
+        });
+      }
+      return {
+        protectedText: replaceTokensWithVaultPlaceholders(String(text || ''), secToVaultMap, rawToVaultMap),
+        protectedUrl: replaceTokensWithVaultPlaceholders(String(url || ''), secToVaultMap, rawToVaultMap),
+        protectedCount: secToVaultMap.size,
+        credentialVault: await sanitizeVaultForClient(nextVault),
+      };
+    } finally {
+      session.destroy();
+    }
+  });
+  res.json({ ok: true, ...result });
 });
 
 /* ------------------------------ LLM ENDPOINTS ----------------------------- */
@@ -1235,7 +1463,13 @@ app.get('/api/llm/providers', (_req, res) => {
 app.post('/api/llm/models', async (req, res) => {
   const { providerId, baseUrl, apiKey } = req.body || {};
   try {
-    const models = await fetchProviderModels({ providerId, baseUrl, apiKey });
+    const state = await readState();
+    const resolved = await resolveLlmConfig({ providerId, baseUrl, apiKey }, state.llmConfig);
+    const models = await fetchProviderModels({
+      providerId: resolved.providerId || providerId,
+      baseUrl: resolved.baseUrl || baseUrl,
+      apiKey: resolved.apiKey,
+    });
     res.json({ ok: true, models, count: models.length });
   } catch (err) {
     res.status(400).json({ ok: false, error: err?.message || 'Failed to fetch models.' });
@@ -1245,11 +1479,14 @@ app.post('/api/llm/models', async (req, res) => {
 app.post('/api/llm/test', async (req, res) => {
   const startedAt = performance.now();
   try {
+    const state = await readState();
+    const resolved = await resolveLlmConfig(req.body || {}, state.llmConfig);
     const reply = await callLlmChat({
-      llmConfig: req.body || {},
+      llmConfig: resolved,
       systemPrompt: 'You are a connectivity check. Reply briefly.',
       userPrompt: 'Reply with OK.',
       temperature: 0,
+      zeroRetention: true,
     });
     res.json({
       ok: true,
@@ -1266,7 +1503,8 @@ app.post('/api/llm/test', async (req, res) => {
 
 app.get('/api/agents/status', async (_req, res) => {
   const state = await readState();
-  const result = await inspectAvailableAiAgents(state.llmConfig);
+  const resolvedLlm = await resolveLlmConfig(null, state.llmConfig);
+  const result = await inspectAvailableAiAgents(resolvedLlm);
   res.json(result);
 });
 
@@ -1274,7 +1512,7 @@ app.post('/api/agents/test', async (req, res) => {
   const { agentId = 'builtin-llm', llmConfig = null } = req.body || {};
   const startedAt = performance.now();
   const state = await readState();
-  const activeLlm = isLlmReady(llmConfig) ? llmConfig : state.llmConfig;
+  const activeLlm = await resolveLlmConfig(llmConfig, state.llmConfig);
 
   if (!agentId || agentId === 'builtin-llm') {
     if (!isLlmReady(activeLlm)) {
@@ -1346,6 +1584,7 @@ app.post('/api/enhance-prompt', async (req, res) => {
     cliSkillId = '',
     browser = '',
     executionMode = '',
+    includeRea = true,
   } = req.body || {};
   const trimmed = (prompt || '').trim();
   if (!trimmed) {
@@ -1353,95 +1592,168 @@ app.post('/api/enhance-prompt', async (req, res) => {
   }
 
   const state = await readState();
-  const activeLlm = isLlmReady(llmConfig) ? llmConfig : state.llmConfig;
+  const activeLlm = await resolveLlmConfig(llmConfig, state.llmConfig);
   const effectiveAgentId = agentId || state.preferences?.selectedAiAgentId || 'builtin-llm';
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
+  const governanceSession = createEphemeralGovernanceSession(governancePolicy, decryptedVault);
 
-  if (!isLlmReady(activeLlm)) {
-    return sendLlmNotConfigured(
-      res,
-      'LLM is not configured in Settings. Configure your AI provider, API key (if required), and model to enhance prompts with AI.'
-    );
-  }
+  try {
+    const sanitizedDraft = governanceSession.sanitizeForLlm(trimmed);
+    const sanitizedUrl = governanceSession.sanitizeForLlm(url || '');
+    const govDecision = governanceSession.evaluateDecision();
 
-  let engineContext = '';
-  if (workspace !== 'api') {
-    const effectiveEngine = engine || 'playwright-cli';
-    const effectiveBrowser = browser || state.preferences?.defaultBrowser || 'Chromium';
-    const effectiveMode = executionMode || state.preferences?.defaultExecutionMode || 'Headless';
-    if (effectiveEngine === 'playwright-mcp') {
-      const mcpSrv =
-        (mcpServerId && state.mcpServers.find((s) => s.id === mcpServerId)) ||
-        state.mcpServers.find((s) => s.status === 'Connected') ||
-        state.mcpServers[0];
-      const toolNames = (mcpSrv?.tools || []).map((t) => t.name).slice(0, 25);
-      engineContext = `\nExecution Engine: Playwright MCP${mcpSrv ? ` (${mcpSrv.name})` : ''}\nBrowser: ${effectiveBrowser} (${effectiveMode})${
-        toolNames.length ? `\nAvailable MCP tools: ${toolNames.join(', ')}` : ''
-      }`;
-    } else {
-      const skill = await resolveSelectedSkill(cliSkillId || state.preferences?.selectedCliSkillId);
-      engineContext = `\nExecution Engine: Playwright CLI\nBrowser: ${effectiveBrowser} (${effectiveMode})${
-        skill ? `\nSelected CLI Skill: ${skill.name} (${skill.source})` : ''
-      }`;
-    }
-  }
-
-  const systemPrompt =
-    workspace === 'api'
-      ? 'You refine natural-language API test instructions into clear, numbered validation steps (HTTP method, status code, latency threshold, and JSON fields). Return only the refined instructions.'
-      : `You refine natural-language web E2E test instructions into clear, line-by-line browser automation steps (open URL, fill inputs, click buttons, verify visible UI state) compatible with the chosen execution engine and settings. Return only the refined step-by-step instructions.${engineContext}`;
-  const userPrompt = `Target: ${method ? `${method} ` : ''}${url || ''}\nDraft instructions:\n${trimmed}`;
-
-  if (effectiveAgentId && effectiveAgentId !== 'builtin-llm') {
-    try {
-      const { output, agent, bridgeCalls, llmModel, llmProvider } = await runAiCliAgent({
-        agentId: effectiveAgentId,
-        systemPrompt,
-        userPrompt,
-        llmConfig: isLlmReady(activeLlm) ? activeLlm : null,
-        timeoutMs: 60000,
+    if (!govDecision.allowed) {
+      return res.status(400).json({
+        ok: false,
+        code: govDecision.code || 'GOVERNANCE_BLOCKED',
+        error: govDecision.error,
+        governance: governanceSession.getSummary(),
       });
-      if (output) {
-        return res.json({
-          enhanced: output,
-          source: 'agent',
-          agentId: agent.id,
-          agentName: agent.name,
-          bridgeCalls,
-          llmProvider,
-          llmModel,
-        });
-      }
-      return res.status(400).json({ error: `${agent.name} returned an empty response.` });
-    } catch (err) {
-      return res.status(400).json({ error: err?.message || `AI Agent "${effectiveAgentId}" failed.` });
     }
-  }
 
-  if (isLlmReady(activeLlm)) {
-    try {
-      const enhanced = await callLlmChat({
-        llmConfig: activeLlm,
-        systemPrompt,
-        userPrompt,
-      });
-      if (enhanced) {
+    if (govDecision.forceLocalDeterministic) {
+      if (workspace !== 'api') {
+        const localSteps = parseWebStepsDeterministic(trimmed, String(url || '').trim() || 'https://example.com');
+        const enhanced = localSteps.map((s, idx) => `${idx + 1}. ${s.action}`).join('\n');
         return res.json({
           enhanced,
-          source: 'llm',
-          providerId: activeLlm.providerId,
-          model: activeLlm.model,
+          source: 'local-governed',
+          governance: governanceSession.getSummary({ localFallbackUsed: true }),
         });
       }
-      return res.status(400).json({ error: 'Configured LLM returned an empty enhancement response.' });
-    } catch (err) {
-      return res.status(400).json({ error: err?.message || 'Configured LLM failed to enhance prompt.' });
+      return res.json({
+        enhanced: trimmed,
+        source: 'local-governed',
+        governance: governanceSession.getSummary({ localFallbackUsed: true }),
+      });
     }
-  }
 
-  return sendLlmNotConfigured(
-    res,
-    'LLM is not configured in Settings. Configure an AI provider and model to enhance prompts with AI.'
-  );
+    if (!isLlmReady(activeLlm)) {
+      return sendLlmNotConfigured(
+        res,
+        'LLM is not configured in Settings. Configure your AI provider, API key (if required), and model to enhance prompts with AI.'
+      );
+    }
+
+    let engineContext = '';
+    let reaContext = '';
+    if (workspace !== 'api') {
+      const effectiveEngine = engine || 'playwright-cli';
+      const effectiveBrowser = browser || state.preferences?.defaultBrowser || 'Chromium';
+      const effectiveMode = executionMode || state.preferences?.defaultExecutionMode || 'Headless';
+      if (effectiveEngine === 'playwright-mcp') {
+        const mcpSrv =
+          (mcpServerId && state.mcpServers.find((s) => s.id === mcpServerId)) ||
+          state.mcpServers.find((s) => s.status === 'Connected') ||
+          state.mcpServers[0];
+        const toolNames = (mcpSrv?.tools || []).map((t) => t.name).slice(0, 25);
+        engineContext = `\nExecution Engine: Playwright MCP${mcpSrv ? ` (${mcpSrv.name})` : ''}\nBrowser: ${effectiveBrowser} (${effectiveMode})${
+          toolNames.length ? `\nAvailable MCP tools: ${toolNames.join(', ')}` : ''
+        }`;
+      } else {
+        const skill = await resolveSelectedSkill(cliSkillId || state.preferences?.selectedCliSkillId);
+        engineContext = `\nExecution Engine: Playwright CLI\nBrowser: ${effectiveBrowser} (${effectiveMode})${
+          skill ? `\nSelected CLI Skill: ${skill.name} (${skill.source})` : ''
+        }`;
+      }
+
+      const rawUrl = String(url || '').trim();
+      if (includeRea !== false && /^https?:\/\//i.test(rawUrl)) {
+        try {
+          const siteInspection = await inspectWebsiteWithPlaywrightAndRea({
+            url: rawUrl,
+            timeoutMs: 12000,
+            includeRea: true,
+            includeSecurityAudit: governancePolicy.reaSecurityAudit !== false,
+          });
+          const highRiskDecision = evaluateHighRiskExposureDecision(governancePolicy, siteInspection);
+          if (!highRiskDecision.allowed) {
+            return res.status(400).json({
+              ok: false,
+              code: highRiskDecision.code,
+              error: highRiskDecision.error,
+              governance: governanceSession.getSummary({
+                reaSecurityFindingsCount: siteInspection?.securityAudit?.findings?.length || 0,
+              }),
+            });
+          }
+          if (siteInspection?.reachable) {
+            reaContext = `\n\n=== REA + PLAYWRIGHT TARGET WEBSITE EVIDENCE ===\n${formatInspectionForPrompt(siteInspection, governanceSession).slice(0, 3200)}`;
+          }
+        } catch {
+          // Graceful fallback if target URL isn't reachable yet during draft prompt authoring
+        }
+      }
+    }
+
+    const zeroRetention = governancePolicy.zeroRetentionMode !== false;
+    const systemPrompt =
+      workspace === 'api'
+        ? `${zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : ''}You refine natural-language API test instructions into clear, numbered validation steps (HTTP method, status code, latency threshold, and JSON fields). Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim. Return only the refined instructions.`
+        : `${zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : ''}You refine natural-language web E2E test instructions into clear, line-by-line browser automation steps (open URL, fill inputs, click buttons, verify visible UI state) grounded in any observed REA/DOM controls and compatible with the chosen execution engine and settings. Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim. Return only the refined step-by-step instructions.${engineContext}${reaContext}`;
+    const userPrompt = `Target: ${method ? `${method} ` : ''}${sanitizedUrl}\nDraft instructions:\n${sanitizedDraft}`;
+
+    if (effectiveAgentId && effectiveAgentId !== 'builtin-llm') {
+      try {
+        const { output, agent, bridgeCalls, llmModel, llmProvider } = await runAiCliAgent({
+          agentId: effectiveAgentId,
+          systemPrompt,
+          userPrompt,
+          llmConfig: isLlmReady(activeLlm) ? activeLlm : null,
+          zeroRetention,
+          timeoutMs: 60000,
+        });
+        if (output) {
+          return res.json({
+            // Keep {{VAULT_*}} placeholders intact and never return decrypted vault secrets to the client
+            enhanced: governanceSession.resolveEphemeralSecTokensOnly(output),
+            source: 'agent',
+            agentId: agent.id,
+            agentName: agent.name,
+            bridgeCalls,
+            llmProvider,
+            llmModel,
+            governance: governanceSession.getSummary(),
+          });
+        }
+        return res.status(400).json({ error: `${agent.name} returned an empty response.` });
+      } catch (err) {
+        return res.status(400).json({ error: err?.message || `AI Agent "${effectiveAgentId}" failed.` });
+      }
+    }
+
+    if (isLlmReady(activeLlm)) {
+      try {
+        const enhanced = await callLlmChat({
+          llmConfig: activeLlm,
+          systemPrompt,
+          userPrompt,
+          zeroRetention,
+        });
+        if (enhanced) {
+          return res.json({
+            // Keep {{VAULT_*}} placeholders intact and never return decrypted vault secrets to the client
+            enhanced: governanceSession.resolveEphemeralSecTokensOnly(enhanced),
+            source: 'llm',
+            providerId: activeLlm.providerId,
+            model: activeLlm.model,
+            governance: governanceSession.getSummary(),
+          });
+        }
+        return res.status(400).json({ error: 'Configured LLM returned an empty enhancement response.' });
+      } catch (err) {
+        return res.status(400).json({ error: err?.message || 'Configured LLM failed to enhance prompt.' });
+      }
+    }
+
+    return sendLlmNotConfigured(
+      res,
+      'LLM is not configured in Settings. Configure an AI provider and model to enhance prompts with AI.'
+    );
+  } finally {
+    governanceSession.destroy();
+  }
 });
 
 /* ---------------------------- REA INTEGRATION ----------------------------- */
@@ -1467,10 +1779,18 @@ app.post('/api/web-tests/inspect', async (req, res) => {
   if (!url) {
     return res.status(400).json({ error: 'Website URL is required for inspection.' });
   }
+  const state = await readState();
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
   const includeRea = body.includeRea !== false;
   const timeoutMs = Number(body.timeoutMs) || 22000;
   const logs = [];
-  const inspection = await inspectWebsiteWithPlaywrightAndRea({ url, timeoutMs, includeRea, logs });
+  const inspection = await inspectWebsiteWithPlaywrightAndRea({
+    url,
+    timeoutMs,
+    includeRea,
+    includeSecurityAudit: governancePolicy.reaSecurityAudit !== false,
+    logs,
+  });
   res.json({ ...inspection, logs });
 });
 
@@ -1497,6 +1817,8 @@ app.post('/api/web-suites/analyze-rea', async (req, res) => {
   }
 
   const startedAtPerf = performance.now();
+  const state = await readState();
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
   const timeoutMs = Number(body.timeoutMs) || 22000;
   const toolsUsed = new Set();
   const evidenceIds = new Set();
@@ -1514,6 +1836,7 @@ app.post('/api/web-suites/analyze-rea', async (req, res) => {
         url,
         timeoutMs,
         includeRea: true,
+        includeSecurityAudit: governancePolicy.reaSecurityAudit !== false,
         logs,
       });
       const rea = inspection?.reaAnalysis;
@@ -1563,13 +1886,15 @@ app.post('/api/web-tests/generate-cases', async (req, res) => {
   }
   const state = await readState();
   const prefs = state.preferences || {};
-  const activeLlm = isLlmReady(body.llmConfig) ? body.llmConfig : state.llmConfig;
+  const activeLlm = await resolveLlmConfig(body.llmConfig, state.llmConfig);
   const aiAgentId = body.aiAgentId || prefs.selectedAiAgentId || 'builtin-llm';
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  const decryptedVaultEntries = await decryptVaultEntriesForExecution(state.credentialVault || []);
 
-  if (!isLlmReady(activeLlm)) {
+  if (governancePolicy.mode !== 'local-only' && !isLlmReady(activeLlm)) {
     return sendLlmNotConfigured(
       res,
-      'LLM is not configured in Settings. Configure your AI provider, API key (if required), and model before generating test cases with REA.'
+      'LLM is not configured in Settings. Configure your AI provider, API key (if required), and model before generating test cases with REA (or switch Governance Mode to Local-Only).'
     );
   }
 
@@ -1583,16 +1908,40 @@ app.post('/api/web-tests/generate-cases', async (req, res) => {
     timeoutMs: Number(body.timeoutMs) || 75000,
     aiAgentId,
     llmConfig: activeLlm,
-    requireLlm: true,
+    requireLlm: governancePolicy.mode !== 'local-only',
+    governancePolicy,
+    decryptedVaultEntries,
+    existingVault: state.credentialVault || [],
     isLlmReady,
     callLlmChat,
     extractJsonArray,
   });
 
   if (!result.ok) {
-    return res.status(result.code === 'LLM_NOT_CONFIGURED' ? 400 : 422).json(result);
+    const status =
+      result.code === 'LLM_NOT_CONFIGURED' ||
+      result.code === 'GOVERNANCE_BLOCKED' ||
+      result.code === 'GOVERNANCE_HIGH_RISK_BLOCKED'
+        ? 400
+        : 422;
+    return res.status(status).json(result);
   }
-  res.json(result);
+
+  let sanitizedVault = null;
+  if (Array.isArray(result.updatedVault)) {
+    const saved = await withStateLock(async () => {
+      const latest = await readState();
+      const mergedVault = await mergeVaultForStorage(result.updatedVault, latest.credentialVault || []);
+      return writeStateUnlocked({ ...latest, credentialVault: mergedVault });
+    });
+    sanitizedVault = await sanitizeVaultForClient(saved.credentialVault || []);
+  }
+
+  const { updatedVault: _omitVault, ...publicResult } = result;
+  res.json({
+    ...publicResult,
+    ...(sanitizedVault ? { credentialVault: sanitizedVault } : {}),
+  });
 });
 
 /* -------------------------- PLAYWRIGHT ENDPOINTS -------------------------- */
@@ -1756,7 +2105,8 @@ app.post('/api/execute-web/start', async (req, res) => {
   const cliSkillId = body.cliSkillId || savedTest?.cliSkillId || prefs.selectedCliSkillId || '';
   const instructions = body.instructions ?? savedTest?.instructions ?? '';
   const assertions = Array.isArray(body.assertions) ? body.assertions : savedTest?.assertions || [];
-  const activeLlm = isLlmReady(body.llmConfig) ? body.llmConfig : state.llmConfig;
+  const activeLlm = await resolveLlmConfig(body.llmConfig, state.llmConfig);
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
   const effectiveTimeout = Number(body.timeoutMs || savedTest?.timeoutMs || prefs.defaultTimeoutMs) || 15000;
   const effectiveRetries = body.maxRetries ?? savedTest?.maxRetries ?? prefs.maxRetries ?? 2;
 
@@ -1771,10 +2121,25 @@ app.post('/api/execute-web/start', async (req, res) => {
     return res.status(400).json({ error: `Invalid Website URL: ${targetUrl}` });
   }
 
-  if (String(instructions || '').trim() && !isLlmReady(activeLlm)) {
+  const preflightSession = createEphemeralGovernanceSession(governancePolicy, []);
+  preflightSession.sanitizeForLlm(instructions || '');
+  preflightSession.sanitizeForLlm(targetUrl);
+  const preflightDecision = preflightSession.evaluateDecision();
+  const maskedDisplayUrl = preflightSession.maskTextForStorage(targetUrl);
+  preflightSession.destroy();
+
+  if (!preflightDecision.allowed) {
+    return res.status(400).json({
+      ok: false,
+      code: preflightDecision.code || 'GOVERNANCE_BLOCKED',
+      error: preflightDecision.error,
+    });
+  }
+
+  if (governancePolicy.mode !== 'local-only' && String(instructions || '').trim() && !isLlmReady(activeLlm)) {
     return sendLlmNotConfigured(
       res,
-      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running prompt-based web tests.'
+      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running prompt-based web tests (or switch Governance Mode to Local-Only).'
     );
   }
 
@@ -1827,7 +2192,7 @@ app.post('/api/execute-web/start', async (req, res) => {
     browser,
     executionStrategy,
     executionMode,
-    targetUrl,
+    targetUrl: maskedDisplayUrl,
   });
 
   const execState = {
@@ -1989,7 +2354,8 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
   const cliSkillId = body.cliSkillId || savedTest?.cliSkillId || prefs.selectedCliSkillId || '';
   const instructions = body.instructions ?? savedTest?.instructions ?? '';
   const assertions = Array.isArray(body.assertions) ? body.assertions : savedTest?.assertions || [];
-  const activeLlm = isLlmReady(body.llmConfig) ? body.llmConfig : state.llmConfig;
+  const activeLlm = await resolveLlmConfig(body.llmConfig, state.llmConfig);
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
   const effectiveTimeout = Number(body.timeoutMs || savedTest?.timeoutMs || prefs.defaultTimeoutMs) || 15000;
   const effectiveRetries = body.maxRetries ?? savedTest?.maxRetries ?? prefs.maxRetries ?? 2;
 
@@ -2003,10 +2369,27 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
     return res.status(400).json({ error: `Invalid Website URL: ${targetUrl}` });
   }
 
-  if (String(instructions || '').trim() && !isLlmReady(activeLlm)) {
+  const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
+  const sharedGovernanceSession = createEphemeralGovernanceSession(governancePolicy, decryptedVault);
+  sharedGovernanceSession.sanitizeForLlm(instructions || '');
+  sharedGovernanceSession.sanitizeForLlm(targetUrl);
+  const parallelDecision = sharedGovernanceSession.evaluateDecision();
+  const maskedParallelUrl = sharedGovernanceSession.maskTextForStorage(targetUrl);
+
+  if (!parallelDecision.allowed) {
+    sharedGovernanceSession.destroy();
+    return res.status(400).json({
+      ok: false,
+      code: parallelDecision.code || 'GOVERNANCE_BLOCKED',
+      error: parallelDecision.error,
+    });
+  }
+
+  if (governancePolicy.mode !== 'local-only' && String(instructions || '').trim() && !isLlmReady(activeLlm)) {
+    sharedGovernanceSession.destroy();
     return sendLlmNotConfigured(
       res,
-      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running prompt-based web tests.'
+      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running prompt-based web tests (or switch Governance Mode to Local-Only).'
     );
   }
 
@@ -2059,14 +2442,27 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
 
   // Inspect website once (Playwright DOM + REA CDP) and plan steps ONCE across all parallel browsers
   const sharedInspectionPromise =
-    enableReaInspection && String(instructions || '').trim()
-      ? inspectWebsiteWithPlaywrightAndRea({ url: targetUrl, timeoutMs: 18000, includeRea: true })
+    enableReaInspection
+      ? inspectWebsiteWithPlaywrightAndRea({
+          url: targetUrl,
+          timeoutMs: 18000,
+          includeRea: true,
+          includeSecurityAudit: governancePolicy.reaSecurityAudit !== false,
+        })
       : Promise.resolve(null);
   void sharedInspectionPromise.catch(() => {});
 
   const sharedPlanPromise = (async () => {
     const siteInspection = await sharedInspectionPromise.catch(() => null);
-    const inspectionContext = siteInspection?.reachable ? formatInspectionForPrompt(siteInspection) : '';
+    const highRiskDecision = evaluateHighRiskExposureDecision(governancePolicy, siteInspection);
+    if (!highRiskDecision.allowed) {
+      const err = new Error(highRiskDecision.error);
+      err.code = highRiskDecision.code;
+      throw err;
+    }
+    const inspectionContext = siteInspection?.reachable
+      ? formatInspectionForPrompt(siteInspection, sharedGovernanceSession)
+      : '';
     return planWebSteps({
       instructions,
       assertions,
@@ -2082,6 +2478,8 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
       mcpTools: engine === 'playwright-mcp' ? mcpServer?.tools || [] : [],
       aiAgentId,
       inspectionContext,
+      governanceSession: sharedGovernanceSession,
+      governancePolicy,
       isLlmReady,
       callLlmChat,
       extractJsonArray,
@@ -2102,7 +2500,7 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
       browser,
       executionStrategy: 'Parallel',
       executionMode,
-      targetUrl,
+      targetUrl: maskedParallelUrl,
     });
     const execState = {
       run,
@@ -2142,6 +2540,7 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
           skipTestStatusUpdate: true,
           sharedPlanPromise,
           sharedInspectionPromise,
+          sharedGovernanceSession,
           enableReaInspection,
           stateSnapshot: state,
           emitPreviewFrame,
@@ -2212,6 +2611,8 @@ app.post('/api/execute-web/start-parallel', async (req, res) => {
         webTestCases: updatedTestCases,
       });
     });
+  }).finally(() => {
+    sharedGovernanceSession.destroy();
   });
 
   res.json({
@@ -2267,72 +2668,96 @@ async function executeWebBatchAsync(batchState, resolvedItems, options) {
   );
   await Promise.all(uniqueBrowsers.map((b) => resolveBrowserExecutable(b).catch(() => null)));
 
-  const activeLlm = isLlmReady(llmConfig) ? llmConfig : stateSnapshot.llmConfig;
-  const planCache = new Map();
-  const inspectionCache = new Map();
+  const activeLlm = await resolveLlmConfig(llmConfig, stateSnapshot.llmConfig);
+  const governancePolicy = normalizeGovernancePolicy(stateSnapshot.governancePolicy);
+  const decryptedVault = await decryptVaultEntriesForExecution(stateSnapshot.credentialVault || []);
+  const batchGovernanceSession = createEphemeralGovernanceSession(governancePolicy, decryptedVault);
+  for (const { test } of resolvedItems) {
+    batchGovernanceSession.sanitizeForLlm(test.instructions || '');
+    batchGovernanceSession.sanitizeForLlm(test.websiteUrl || '');
+  }
 
-  const getOrCreateInspectionPromise = (url) => {
-    if (options.useReaAnalysis === false) return Promise.resolve(null);
-    const key = String(url || '').trim();
-    if (!key) return Promise.resolve(null);
-    if (!inspectionCache.has(key)) {
-      const p = inspectWebsiteWithPlaywrightAndRea({ url: key, timeoutMs: 18000, includeRea: true });
-      void p.catch(() => {});
-      inspectionCache.set(key, p);
-    }
-    return inspectionCache.get(key);
-  };
+  try {
+    const planCache = new Map();
+    const inspectionCache = new Map();
 
-  const getOrCreatePlanPromise = async ({
-    test,
-    browser,
-    executionMode,
-    engine,
-    aiAgentId,
-    mcpServer,
-    cliSkillId,
-    timeoutMs,
-    maxRetries,
-  }) => {
-    const cacheKey = JSON.stringify([
-      test.id || test.name,
-      test.websiteUrl,
-      test.instructions || '',
+    const getOrCreateInspectionPromise = (url) => {
+      if (options.useReaAnalysis === false) return Promise.resolve(null);
+      const key = String(url || '').trim();
+      if (!key) return Promise.resolve(null);
+      if (!inspectionCache.has(key)) {
+        const p = inspectWebsiteWithPlaywrightAndRea({
+          url: key,
+          timeoutMs: 18000,
+          includeRea: true,
+          includeSecurityAudit: governancePolicy.reaSecurityAudit !== false,
+        });
+        void p.catch(() => {});
+        inspectionCache.set(key, p);
+      }
+      return inspectionCache.get(key);
+    };
+
+    const getOrCreatePlanPromise = async ({
+      test,
+      browser,
+      executionMode,
       engine,
       aiAgentId,
+      mcpServer,
       cliSkillId,
-      mcpServer?.id || '',
-      test.assertions || [],
-    ]);
-    if (!planCache.has(cacheKey)) {
-      const selectedSkill =
-        engine === 'playwright-cli' ? await resolveSelectedSkill(cliSkillId) : null;
-      const siteInspection = await getOrCreateInspectionPromise(test.websiteUrl).catch(() => null);
-      const inspectionContext = siteInspection?.reachable ? formatInspectionForPrompt(siteInspection) : '';
-      const p = planWebSteps({
-        instructions: test.instructions || '',
-        assertions: test.assertions || [],
-        baseUrl: test.websiteUrl,
-        llmConfig: activeLlm,
-        selectedSkill,
+      timeoutMs,
+      maxRetries,
+    }) => {
+      const cacheKey = JSON.stringify([
+        test.id || test.name,
+        test.websiteUrl,
+        test.instructions || '',
         engine,
-        browser,
-        executionMode,
-        timeoutMs,
-        maxRetries,
-        mcpServerName: mcpServer?.name || '',
-        mcpTools: engine === 'playwright-mcp' ? mcpServer?.tools || [] : [],
         aiAgentId,
-        inspectionContext,
-        isLlmReady,
-        callLlmChat,
-        extractJsonArray,
-      });
-      void p.catch(() => {});
-      planCache.set(cacheKey, p);
-    }
-    return planCache.get(cacheKey);
-  };
+        cliSkillId,
+        mcpServer?.id || '',
+        test.assertions || [],
+      ]);
+      if (!planCache.has(cacheKey)) {
+        const selectedSkill =
+          engine === 'playwright-cli' ? await resolveSelectedSkill(cliSkillId) : null;
+        const siteInspection = await getOrCreateInspectionPromise(test.websiteUrl).catch(() => null);
+        const highRiskDecision = evaluateHighRiskExposureDecision(governancePolicy, siteInspection);
+        if (!highRiskDecision.allowed) {
+          const err = new Error(highRiskDecision.error);
+          err.code = highRiskDecision.code;
+          throw err;
+        }
+        const inspectionContext = siteInspection?.reachable
+          ? formatInspectionForPrompt(siteInspection, batchGovernanceSession)
+          : '';
+        const p = planWebSteps({
+          instructions: test.instructions || '',
+          assertions: test.assertions || [],
+          baseUrl: test.websiteUrl,
+          llmConfig: activeLlm,
+          selectedSkill,
+          engine,
+          browser,
+          executionMode,
+          timeoutMs,
+          maxRetries,
+          mcpServerName: mcpServer?.name || '',
+          mcpTools: engine === 'playwright-mcp' ? mcpServer?.tools || [] : [],
+          aiAgentId,
+          inspectionContext,
+          governanceSession: batchGovernanceSession,
+          governancePolicy,
+          isLlmReady,
+          callLlmChat,
+          extractJsonArray,
+        });
+        void p.catch(() => {});
+        planCache.set(cacheKey, p);
+      }
+      return planCache.get(cacheKey);
+    };
 
   let cursor = 0;
   const workerCount = batch.mode === 'sequential' ? 1 : Math.max(1, Math.min(batch.concurrency, resolvedItems.length));
@@ -2441,6 +2866,7 @@ async function executeWebBatchAsync(batchState, resolvedItems, options) {
           skipStatePersist: true,
           sharedPlanPromise,
           sharedInspectionPromise: getOrCreateInspectionPromise(test.websiteUrl),
+          sharedGovernanceSession: batchGovernanceSession,
           stateSnapshot,
           emitPreviewFrame,
         });
@@ -2481,102 +2907,114 @@ async function executeWebBatchAsync(batchState, resolvedItems, options) {
     .map((it) => completedRuns.find((r) => r.id === it.runId))
     .filter(Boolean);
 
-  // Aggregate REA evidence & analysis across all suite runs
-  const reaTools = new Set();
-  const reaEvidence = new Set();
-  let runsWithRea = 0;
-  let endpointCandidatesCount = 0;
-  for (const r of orderedRuns) {
-    if (r.reaAnalysis?.connected) runsWithRea++;
-    for (const t of r.reaAnalysis?.toolsUsed || []) reaTools.add(t);
-    for (const ev of r.reaAnalysis?.evidenceIds || []) reaEvidence.add(ev);
-    endpointCandidatesCount += Array.isArray(r.reaAnalysis?.endpointCandidates)
-      ? r.reaAnalysis.endpointCandidates.length
-      : 0;
-  }
-  if (options.useReaAnalysis !== false && runsWithRea > 0) {
-    batch.reaSummary = {
-      enabled: true,
-      toolsUsed: Array.from(reaTools),
-      evidenceIds: Array.from(reaEvidence),
-      runsWithRea,
-      endpointCandidatesCount,
-    };
-  }
-
-  try {
-    batch.reportFiles = await generateBatchHtmlReportOnly(batch, orderedRuns);
-  } catch {
-    // non-fatal report warning
-  }
-
-  // Atomically persist batch + all completed individual runs + updated test/case/suite statuses BEFORE sending SSE done event
-  await withStateLock(async () => {
-    const latestState = await readState();
-    const updatedRuns = mergeByIdNewestFirst(orderedRuns, latestState.webRuns || [], 120);
-    const updatedBatches = mergeByIdNewestFirst([batch], latestState.webBatchRuns || [], 60);
-    const runByTestId = new Map();
+    // Aggregate REA evidence & analysis across all suite runs
+    const reaTools = new Set();
+    const reaEvidence = new Set();
+    let runsWithRea = 0;
+    let endpointCandidatesCount = 0;
+    let reaSecurityFindingsCount = 0;
     for (const r of orderedRuns) {
-      const prev = runByTestId.get(r.testId);
-      if (!prev || r.status === 'Failed' || (r.status === 'Stopped' && prev.status === 'Passed')) {
-        runByTestId.set(r.testId, r);
+      if (r.reaAnalysis?.connected) runsWithRea++;
+      for (const t of r.reaAnalysis?.toolsUsed || []) reaTools.add(t);
+      for (const ev of r.reaAnalysis?.evidenceIds || []) reaEvidence.add(ev);
+      endpointCandidatesCount += Array.isArray(r.reaAnalysis?.endpointCandidates)
+        ? r.reaAnalysis.endpointCandidates.length
+        : 0;
+      reaSecurityFindingsCount += Array.isArray(r.reaAnalysis?.securityAudit?.findings)
+        ? r.reaAnalysis.securityAudit.findings.length
+        : 0;
+    }
+    if (options.useReaAnalysis !== false && runsWithRea > 0) {
+      batch.reaSummary = {
+        enabled: true,
+        toolsUsed: Array.from(reaTools),
+        evidenceIds: Array.from(reaEvidence),
+        runsWithRea,
+        endpointCandidatesCount,
+      };
+    }
+
+    batch.governance = batchGovernanceSession.getSummary({
+      localFallbackUsed: orderedRuns.some((r) => r.governance?.localFallbackUsed),
+      reaSecurityFindingsCount,
+    });
+
+    try {
+      batch.reportFiles = await generateBatchHtmlReportOnly(batch, orderedRuns);
+    } catch {
+      // non-fatal report warning
+    }
+
+    // Atomically persist batch + all completed individual runs + updated test/case/suite statuses BEFORE sending SSE done event
+    await withStateLock(async () => {
+      const latestState = await readState();
+      const updatedRuns = mergeByIdNewestFirst(orderedRuns, latestState.webRuns || [], 120);
+      const updatedBatches = mergeByIdNewestFirst([batch], latestState.webBatchRuns || [], 60);
+      const runByTestId = new Map();
+      for (const r of orderedRuns) {
+        const prev = runByTestId.get(r.testId);
+        if (!prev || r.status === 'Failed' || (r.status === 'Stopped' && prev.status === 'Passed')) {
+          runByTestId.set(r.testId, r);
+        }
+      }
+      const updatedTests = latestState.webTests.map((t) => {
+        const r = runByTestId.get(t.id);
+        return r ? { ...t, lastStatus: r.status, lastExecutedAt: r.completedAt } : t;
+      });
+      const updatedTestCases = (latestState.webTestCases || []).map((tc) => {
+        const r = runByTestId.get(tc.id);
+        return r
+          ? { ...tc, lastStatus: r.status, lastExecutedAt: r.completedAt, lastRunId: r.id }
+          : tc;
+      });
+      const updatedSuites = (latestState.webSuites || []).map((s) =>
+        batch.suiteId && s.id === batch.suiteId
+          ? {
+              ...s,
+              lastBatchId: batch.id,
+              lastStatus: batch.status,
+              lastExecutedAt: batch.completedAt,
+              updatedAt: batch.completedAt || s.updatedAt,
+            }
+          : s
+      );
+      await writeStateUnlocked({
+        ...latestState,
+        webRuns: updatedRuns,
+        webBatchRuns: updatedBatches,
+        webTests: updatedTests,
+        webTestCases: updatedTestCases,
+        webSuites: updatedSuites,
+      });
+    });
+
+    emitBatchEvent(batchState);
+    for (const sub of batchState.subscribers) {
+      try {
+        sub.write('event: done\ndata: {}\n\n');
+        sub.end();
+      } catch {
+        // ignore
       }
     }
-    const updatedTests = latestState.webTests.map((t) => {
-      const r = runByTestId.get(t.id);
-      return r ? { ...t, lastStatus: r.status, lastExecutedAt: r.completedAt } : t;
-    });
-    const updatedTestCases = (latestState.webTestCases || []).map((tc) => {
-      const r = runByTestId.get(tc.id);
-      return r
-        ? { ...tc, lastStatus: r.status, lastExecutedAt: r.completedAt, lastRunId: r.id }
-        : tc;
-    });
-    const updatedSuites = (latestState.webSuites || []).map((s) =>
-      batch.suiteId && s.id === batch.suiteId
-        ? {
-            ...s,
-            lastBatchId: batch.id,
-            lastStatus: batch.status,
-            lastExecutedAt: batch.completedAt,
-            updatedAt: batch.completedAt || s.updatedAt,
-          }
-        : s
-    );
-    await writeStateUnlocked({
-      ...latestState,
-      webRuns: updatedRuns,
-      webBatchRuns: updatedBatches,
-      webTests: updatedTests,
-      webTestCases: updatedTestCases,
-      webSuites: updatedSuites,
-    });
-  });
+    batchState.subscribers.clear();
 
-  emitBatchEvent(batchState);
-  for (const sub of batchState.subscribers) {
-    try {
-      sub.write('event: done\ndata: {}\n\n');
-      sub.end();
-    } catch {
-      // ignore
-    }
+    // Render batch PDF asynchronously in background
+    void generateBatchReports(batch, orderedRuns)
+      .then(async (pdfReportFiles) => {
+        batch.reportFiles = pdfReportFiles;
+        await withStateLock(async () => {
+          const latestState = await readState();
+          const updatedBatches = (latestState.webBatchRuns || []).map((b) =>
+            b.id === batch.id ? { ...b, reportFiles: pdfReportFiles } : b
+          );
+          await writeStateUnlocked({ ...latestState, webBatchRuns: updatedBatches });
+        });
+      })
+      .catch(() => {});
+  } finally {
+    batchGovernanceSession.destroy();
   }
-  batchState.subscribers.clear();
-
-  // Render batch PDF asynchronously in background
-  void generateBatchReports(batch, orderedRuns)
-    .then(async (pdfReportFiles) => {
-      batch.reportFiles = pdfReportFiles;
-      await withStateLock(async () => {
-        const latestState = await readState();
-        const updatedBatches = (latestState.webBatchRuns || []).map((b) =>
-          b.id === batch.id ? { ...b, reportFiles: pdfReportFiles } : b
-        );
-        await writeStateUnlocked({ ...latestState, webBatchRuns: updatedBatches });
-      });
-    })
-    .catch(() => {});
 }
 
 app.post('/api/execute-web-batch/start', async (req, res) => {
@@ -2614,12 +3052,29 @@ app.post('/api/execute-web-batch/start', async (req, res) => {
     return res.status(400).json({ error: `Test "${invalid.name}" has an invalid Website URL.` });
   }
 
-  const activeLlm = isLlmReady(body.llmConfig) ? body.llmConfig : state.llmConfig;
+  const activeLlm = await resolveLlmConfig(body.llmConfig, state.llmConfig);
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  const batchCheckSession = createEphemeralGovernanceSession(governancePolicy, []);
+  for (const t of resolvedTests) {
+    batchCheckSession.sanitizeForLlm(t.instructions || '');
+    batchCheckSession.sanitizeForLlm(t.websiteUrl || '');
+  }
+  const batchDecision = batchCheckSession.evaluateDecision();
+  batchCheckSession.destroy();
+
+  if (!batchDecision.allowed) {
+    return res.status(400).json({
+      ok: false,
+      code: batchDecision.code || 'GOVERNANCE_BLOCKED',
+      error: batchDecision.error,
+    });
+  }
+
   const promptBasedTest = resolvedTests.find((t) => String(t.instructions || '').trim().length > 0);
-  if (promptBasedTest && !isLlmReady(activeLlm)) {
+  if (governancePolicy.mode !== 'local-only' && promptBasedTest && !isLlmReady(activeLlm)) {
     return sendLlmNotConfigured(
       res,
-      `LLM is not configured in Settings. Test "${promptBasedTest.name}" uses prompt instructions and cannot run until an AI provider and model are configured.`
+      `LLM is not configured in Settings. Test "${promptBasedTest.name}" uses prompt instructions and cannot run until an AI provider and model are configured (or switch Governance Mode to Local-Only).`
     );
   }
 
@@ -2947,8 +3402,9 @@ app.post('/api/execute-api', async (req, res) => {
   }
 
   const state = await readState();
-  const activeLlm = isLlmReady(llmConfig) ? llmConfig : state.llmConfig;
-  if (String(instructions || '').trim() && !isLlmReady(activeLlm)) {
+  const activeLlm = await resolveLlmConfig(llmConfig, state.llmConfig);
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  if (governancePolicy.mode !== 'local-only' && String(instructions || '').trim() && !isLlmReady(activeLlm)) {
     return sendLlmNotConfigured(
       res,
       'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running an API test with prompt instructions.'
@@ -3048,10 +3504,13 @@ app.post('/api/execute-api', async (req, res) => {
 
     logs.push(`[${new Date().toISOString()}] Received HTTP ${response.status} ${response.statusText} (${durationMs}ms, ${sizeBytes} B)`);
 
+    const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
     const assertions = await evaluateApiAssertionsWithOptionalLlm(
       instructions,
       { status: response.status, durationMs, bodyText: rawText },
-      activeLlm
+      activeLlm,
+      governancePolicy,
+      decryptedVault
     );
 
     for (const a of assertions) {

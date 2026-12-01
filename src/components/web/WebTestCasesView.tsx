@@ -27,6 +27,7 @@ import {
   BatchExecutionMode,
   BrowserType,
   ExecutionMode,
+  GovernancePolicy,
   LlmConfig,
   SavedTestCase,
   TestCaseCategory,
@@ -115,6 +116,7 @@ interface WebTestCasesViewProps {
   defaultMode: ExecutionMode;
   searchQuery: string;
   llmConfig: LlmConfig;
+  governancePolicy?: GovernancePolicy;
   onConfigureLlm: () => void;
   onSaveFolder: (draft: { id?: string; name: string; parentId?: string | null }) => TestCaseFolder;
   onDeleteFolder: (folderId: string) => void;
@@ -146,6 +148,7 @@ export const WebTestCasesView: React.FC<WebTestCasesViewProps> = ({
   defaultMode,
   searchQuery,
   llmConfig,
+  governancePolicy,
   onConfigureLlm,
   onSaveFolder,
   onDeleteFolder,
@@ -371,12 +374,14 @@ export const WebTestCasesView: React.FC<WebTestCasesViewProps> = ({
         </div>
       </div>
 
-      {!isLlmConfigured(llmConfig) && testCases.some((tc) => tc.steps.length > 0) && (
-        <LlmRequiredBanner
-          message="LLM is not configured in Settings. Configure an AI provider and model to run prompt/step-based Test Cases."
-          onConfigureLlm={onConfigureLlm}
-        />
-      )}
+      {governancePolicy?.mode !== 'local-only' &&
+        !isLlmConfigured(llmConfig) &&
+        testCases.some((tc) => tc.steps.length > 0) && (
+          <LlmRequiredBanner
+            message="LLM is not configured in Settings. Configure an AI provider and model to run prompt/step-based Test Cases."
+            onConfigureLlm={onConfigureLlm}
+          />
+        )}
 
       {/* Execution & Filter Toolbar */}
       {testCases.length > 0 && (

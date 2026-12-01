@@ -15,6 +15,7 @@ import {
   registerLlmBridgeSession,
   releaseLlmBridgeSession,
 } from './llm-bridge.mjs';
+import { ZERO_RETENTION_SYSTEM_DIRECTIVE } from './security-governance.mjs';
 
 export const AI_AGENT_CATALOG = [
   {
@@ -315,6 +316,7 @@ export async function runAiCliAgent({
   userPrompt,
   llmConfig = null,
   jsonMode = false,
+  zeroRetention = true,
   serverPort = Number(process.env.PORT || 4173),
   timeoutMs = 60000,
 }) {
@@ -340,23 +342,28 @@ export async function runAiCliAgent({
   await fs.mkdir(codexHome, { recursive: true });
   const effectiveTimeout = Math.max(10000, Math.min(Number(timeoutMs) || 60000, 120000));
 
+  const effectiveSystemPrompt = zeroRetention
+    ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n${systemPrompt || ''}`.trim()
+    : systemPrompt;
+
   const hasAppLlm = Boolean(llmConfig?.model?.trim() && llmConfig?.baseUrl?.trim());
   const bridgeId = hasAppLlm
     ? registerLlmBridgeSession(llmConfig, {
         ttlMs: effectiveTimeout + 15000,
-        systemPromptOverride: systemPrompt || '',
+        systemPromptOverride: effectiveSystemPrompt || '',
         userPromptOverride: userPrompt || '',
         jsonMode,
+        zeroRetention,
       })
     : null;
   const bridgeBase = bridgeId ? `http://127.0.0.1:${serverPort}/api/llm-bridge/${bridgeId}` : null;
 
-  const combinedPrompt = systemPrompt
-    ? `${systemPrompt}\n\n${userPrompt}`
+  const combinedPrompt = effectiveSystemPrompt
+    ? `${effectiveSystemPrompt}\n\n${userPrompt}`
     : userPrompt;
   const invocation = agent.buildInvocation({
     prompt: agent.id === 'claude-code' ? userPrompt : combinedPrompt,
-    systemPrompt,
+    systemPrompt: effectiveSystemPrompt,
     llmConfig,
     bridgeBase,
     codexHome,
@@ -373,6 +380,11 @@ export async function runAiCliAgent({
         env: {
           ...process.env,
           ...(invocation.env || {}),
+          DO_NOT_TRACK: '1',
+          NO_TELEMETRY: '1',
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+          GEMINI_TELEMETRY_ENABLED: 'false',
+          OPENCODE_DISABLE_TELEMETRY: '1',
           NO_COLOR: '1',
           FORCE_COLOR: '0',
         },

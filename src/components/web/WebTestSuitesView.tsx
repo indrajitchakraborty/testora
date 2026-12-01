@@ -21,6 +21,7 @@ import {
   BatchExecutionMode,
   BrowserType,
   ExecutionMode,
+  GovernancePolicy,
   LlmConfig,
   SavedTestCase,
   SuiteRunStrategy,
@@ -58,6 +59,7 @@ interface WebTestSuitesViewProps {
   defaultMode: ExecutionMode;
   searchQuery: string;
   llmConfig?: LlmConfig;
+  governancePolicy?: GovernancePolicy;
   onConfigureLlm?: () => void;
   onSaveSuite: (
     draft: Omit<WebTestSuite, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
@@ -79,6 +81,7 @@ export const WebTestSuitesView: React.FC<WebTestSuitesViewProps> = ({
   defaultMode,
   searchQuery,
   llmConfig,
+  governancePolicy,
   onConfigureLlm,
   onSaveSuite,
   onDeleteSuites,
@@ -165,7 +168,7 @@ export const WebTestSuitesView: React.FC<WebTestSuitesViewProps> = ({
       browserMode: editingSuite?.browserMode || defaultMode,
       executionMode: editingSuite?.executionMode || 'parallel',
       concurrency: 6,
-      useReaAnalysis: false,
+      useReaAnalysis: editingSuite?.useReaAnalysis ?? true,
       lastBatchId: editingSuite?.lastBatchId,
       lastStatus: editingSuite?.lastStatus,
       lastExecutedAt: editingSuite?.lastExecutedAt,
@@ -217,7 +220,7 @@ export const WebTestSuitesView: React.FC<WebTestSuitesViewProps> = ({
       runStrategy: nextStrategy,
       executionMode: patch.executionMode ?? nextExecutionMode,
       concurrency: nextStrategy === 'sequential' ? 1 : 6,
-      useReaAnalysis: false,
+      useReaAnalysis: suite.useReaAnalysis ?? true,
     });
   };
 
@@ -353,7 +356,8 @@ export const WebTestSuitesView: React.FC<WebTestSuitesViewProps> = ({
         </div>
       </div>
 
-      {llmConfig &&
+      {governancePolicy?.mode !== 'local-only' &&
+        llmConfig &&
         onConfigureLlm &&
         !isLlmConfigured(llmConfig) &&
         allAvailableTests.some((t) => t.instructions?.trim()) && (

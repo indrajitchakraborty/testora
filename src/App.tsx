@@ -22,6 +22,8 @@ import {
   AppPreferences,
   AppState,
   BatchExecutionMode,
+  GovernanceCredential,
+  GovernancePolicy,
   HttpMethod,
   LlmConfig,
   McpServerConfig,
@@ -86,6 +88,7 @@ import { ToastContainer } from './components/ui/ToastContainer';
 import { LiveTimestamp } from './components/ui/LiveTimestamp';
 import { InteractionFeedbackProvider, useConfirm } from './components/ui/InteractionFeedbackProvider';
 import { formatDateTime, formatDuration, uid } from './utils/helpers';
+import { DEFAULT_CLIENT_GOVERNANCE_POLICY } from './utils/governance';
 
 const INITIAL_STATE: AppState = {
   lastApproach: null,
@@ -111,6 +114,8 @@ const INITIAL_STATE: AppState = {
     lastVerifiedAt: null,
     status: 'unconfigured',
   },
+  governancePolicy: DEFAULT_CLIENT_GOVERNANCE_POLICY,
+  credentialVault: [],
   preferences: {
     compactDensity: false,
     autoSaveTests: true,
@@ -220,7 +225,14 @@ const AppContent: React.FC = () => {
         localSaveTimerRef.current = window.setTimeout(() => {
           localSaveTimerRef.current = null;
           try {
-            localStorage.setItem('testora_state_v1', JSON.stringify(compact));
+            const safeLocalSnapshot: AppState = {
+              ...compact,
+              llmConfig: {
+                ...compact.llmConfig,
+                apiKey: compact.llmConfig?.apiKey ? '__SAVED_IN_VAULT__' : '',
+              },
+            };
+            localStorage.setItem('testora_state_v1', JSON.stringify(safeLocalSnapshot));
           } catch {
             // ignore storage quota
           }
@@ -229,13 +241,123 @@ const AppContent: React.FC = () => {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(compact),
-        }).catch(() => {
-          // offline fallback already scheduled for localStorage
-        });
+        })
+          .then(async (res) => {
+            if (!res.ok) return;
+            const synced: AppState = await res.json().catch(() => null);
+            if (synced && synced.llmConfig) {
+              setState((cur) => ({
+                ...cur,
+                llmConfig: synced.llmConfig,
+                governancePolicy: synced.governancePolicy || cur.governancePolicy,
+                credentialVault: synced.credentialVault || cur.credentialVault,
+              }));
+            }
+          })
+          .catch(() => {
+            // offline fallback already scheduled for localStorage
+          });
         return next;
       });
     },
     [compactStateForPersistence]
+  );
+
+  const handleUpdateGovernancePolicy = useCallback(
+    (nextPolicy: GovernancePolicy) => {
+      persistState((prev) => ({ ...prev, governancePolicy: nextPolicy }));
+      notify('Data Governance policy updated', 'success', `Mode: ${nextPolicy.mode}`);
+    },
+    [persistState, notify]
+  );
+
+  const handleSaveVaultEntry = useCallback(
+    async (entry: {
+      name: string;
+      category: GovernanceCredential['category'];
+      value: string;
+      description?: string;
+    }): Promise<GovernanceCredential | null> => {
+      try {
+        const res = await fetch('/api/governance/vault', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'save', entry }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          notify('Failed to save credential to Vault', 'error', data.error);
+          return null;
+        }
+        const nextVault: GovernanceCredential[] = data.credentialVault || [];
+        setState((prev) => ({ ...prev, credentialVault: nextVault }));
+        const saved = nextVault[0] || null;
+        notify('Credential encrypted in Vault', 'success', saved ? `{{${saved.placeholder}}}` : entry.name);
+        return saved;
+      } catch {
+        notify('Could not reach server Credential Vault', 'error');
+        return null;
+      }
+    },
+    [notify]
+  );
+
+  const handleDeleteVaultEntry = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch('/api/governance/vault', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', id }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          setState((prev) => ({ ...prev, credentialVault: data.credentialVault || [] }));
+          notify('Credential removed from Vault', 'info');
+        }
+      } catch {
+        notify('Could not delete vaulted credential', 'error');
+      }
+    },
+    [notify]
+  );
+
+  const handleSyncCredentialVault = useCallback((nextVault: GovernanceCredential[]) => {
+    setState((prev) => ({ ...prev, credentialVault: nextVault }));
+  }, []);
+
+  const handleProtectPromptSecrets = useCallback(
+    async (text: string, url: string) => {
+      try {
+        const res = await fetch('/api/governance/protect-text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, url }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          if (Array.isArray(data.credentialVault)) {
+            setState((prev) => ({ ...prev, credentialVault: data.credentialVault }));
+          }
+          if ((data.protectedCount || 0) > 0) {
+            notify(
+              `Protected ${data.protectedCount} credential(s) in Encrypted Vault`,
+              'info',
+              'Plaintext secrets were replaced with {{VAULT_*}} tokens before saving or running.'
+            );
+          }
+          return {
+            protectedText: typeof data.protectedText === 'string' ? data.protectedText : text,
+            protectedUrl: typeof data.protectedUrl === 'string' ? data.protectedUrl : url,
+            protectedCount: Number(data.protectedCount || 0),
+          };
+        }
+      } catch {
+        // Fall through to original values if protect-text fails transiently
+      }
+      return { protectedText: text, protectedUrl: url, protectedCount: 0 };
+    },
+    [notify]
   );
 
   const refreshPlaywrightStatus = useCallback(async (forceRefresh = false) => {
@@ -847,7 +969,8 @@ const AppContent: React.FC = () => {
   );
 
   const handleRunWebTest = async (test: WebTest) => {
-    if (String(test.instructions || '').trim() && !isLlmConfigured(state.llmConfig)) {
+    const isLocalOnly = state.governancePolicy?.mode === 'local-only';
+    if (!isLocalOnly && String(test.instructions || '').trim() && !isLlmConfigured(state.llmConfig)) {
       showLlmRequiredPrompt(
         `Cannot run "${test.name}" because LLM is not configured in Settings. Configure your AI provider and model to run prompt-based web tests.`,
         `run "${test.name}"`
@@ -881,6 +1004,7 @@ const AppContent: React.FC = () => {
       llmConfig: state.llmConfig,
       timeoutMs: test.timeoutMs || state.preferences.defaultTimeoutMs,
       maxRetries: test.maxRetries ?? state.preferences.maxRetries ?? 2,
+      enableReaInspection: true,
     };
 
     let runs: { runId: string; run: WebRun }[] = [];
@@ -897,7 +1021,14 @@ const AppContent: React.FC = () => {
             showLlmRequiredPrompt(startData.error, `run "${test.name}"`);
             return;
           }
-          notify('Could not start parallel execution', 'error', startData.error);
+          const isGovernanceBlock =
+            startData.code === 'GOVERNANCE_BLOCKED' ||
+            startData.code === 'GOVERNANCE_HIGH_RISK_BLOCKED';
+          notify(
+            isGovernanceBlock ? 'Blocked by Data Governance' : 'Could not start parallel execution',
+            'error',
+            startData.error
+          );
           return;
         }
         runs = (startData.runs || []) as { runId: string; run: WebRun }[];
@@ -922,7 +1053,14 @@ const AppContent: React.FC = () => {
             showLlmRequiredPrompt(startData.error, `run "${test.name}"`);
             return;
           }
-          notify(`Could not start ${browsers[0]} run`, 'error', startData.error);
+          const isGovernanceBlock =
+            startData.code === 'GOVERNANCE_BLOCKED' ||
+            startData.code === 'GOVERNANCE_HIGH_RISK_BLOCKED';
+          notify(
+            isGovernanceBlock ? 'Blocked by Data Governance' : `Could not start ${browsers[0]} run`,
+            'error',
+            startData.error
+          );
           return;
         }
         runs = [startData as { runId: string; run: WebRun }];
@@ -998,8 +1136,9 @@ const AppContent: React.FC = () => {
       return;
     }
 
+    const isLocalOnly = state.governancePolicy?.mode === 'local-only';
     const promptBasedTest = resolvedTests.find((t) => String(t.instructions || '').trim().length > 0);
-    if (promptBasedTest && !isLlmConfigured(state.llmConfig)) {
+    if (!isLocalOnly && promptBasedTest && !isLlmConfigured(state.llmConfig)) {
       showLlmRequiredPrompt(
         `Suite "${suiteName || 'Selected tests'}" contains prompt-based test "${promptBasedTest.name}", which cannot run until an LLM provider and model are configured in Settings.`,
         `run "${suiteName || 'test suite'}"`
@@ -1016,7 +1155,7 @@ const AppContent: React.FC = () => {
           concurrency,
           name: suiteName,
           suiteId: suiteOptions?.suiteId,
-          useReaAnalysis: suiteOptions?.useReaAnalysis ?? false,
+          useReaAnalysis: suiteOptions?.useReaAnalysis ?? true,
           browsers: explicitBrowsers,
           browserMode: suiteOptions?.browserMode,
           tests: resolvedTests,
@@ -1029,7 +1168,14 @@ const AppContent: React.FC = () => {
           showLlmRequiredPrompt(startData.error, `run "${suiteName || 'test suite'}"`);
           return;
         }
-        notify('Could not start suite execution', 'error', startData.error);
+        const isGovernanceBlock =
+          startData.code === 'GOVERNANCE_BLOCKED' ||
+          startData.code === 'GOVERNANCE_HIGH_RISK_BLOCKED';
+        notify(
+          isGovernanceBlock ? 'Blocked by Data Governance' : 'Could not start suite execution',
+          'error',
+          startData.error
+        );
         return;
       }
 
@@ -1456,7 +1602,8 @@ const AppContent: React.FC = () => {
       executionMode?: string;
     }
   ): Promise<string> => {
-    if (!isLlmConfigured(state.llmConfig)) {
+    const isLocalOnly = state.governancePolicy?.mode === 'local-only';
+    if (!isLocalOnly && !isLlmConfigured(state.llmConfig)) {
       showLlmRequiredPrompt(
         'Cannot enhance prompt with AI because LLM is not configured in Settings. Configure an AI provider and model first.',
         'enhance prompt with AI'
@@ -1475,6 +1622,7 @@ const AppContent: React.FC = () => {
           method,
           llmConfig: state.llmConfig,
           agentId,
+          includeRea: true,
           ...(webContext || {}),
         }),
       });
@@ -1978,6 +2126,7 @@ const AppContent: React.FC = () => {
                 defaultMode={state.preferences.defaultExecutionMode}
                 searchQuery={searchQuery}
                 llmConfig={state.llmConfig}
+                governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
                 onConfigureLlm={() => setQuickLlmModalOpen(true)}
                 onSaveTestCase={handleSaveWebTestCase}
                 onDeleteTestCases={handleDeleteWebTestCases}
@@ -2010,7 +2159,7 @@ const AppContent: React.FC = () => {
                     {
                       browsers,
                       browserMode: executionMode,
-                      useReaAnalysis: false,
+                      useReaAnalysis: true,
                     }
                   );
                 }}
@@ -2046,6 +2195,7 @@ const AppContent: React.FC = () => {
                 defaultMode={state.preferences.defaultExecutionMode}
                 searchQuery={searchQuery}
                 llmConfig={state.llmConfig}
+                governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
                 onConfigureLlm={() => setQuickLlmModalOpen(true)}
                 onSaveSuite={handleSaveWebSuite}
                 onDeleteSuites={handleDeleteWebSuites}
@@ -2065,7 +2215,7 @@ const AppContent: React.FC = () => {
                     suite.name,
                     {
                       suiteId: suite.id,
-                      useReaAnalysis: false,
+                      useReaAnalysis: suite.useReaAnalysis ?? true,
                       browser: activeBrowsers[0],
                       browsers: [...activeBrowsers],
                       browserMode: suite.browserMode || state.preferences.defaultExecutionMode,
@@ -2103,6 +2253,13 @@ const AppContent: React.FC = () => {
                 cliStatus={cliStatus}
                 reaStatus={reaStatus}
                 llmConfig={state.llmConfig}
+                governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
+                credentialVault={state.credentialVault || []}
+                onUpdateGovernancePolicy={handleUpdateGovernancePolicy}
+                onSaveVaultEntry={handleSaveVaultEntry}
+                onDeleteVaultEntry={handleDeleteVaultEntry}
+                onSyncCredentialVault={handleSyncCredentialVault}
+                onProtectPromptSecrets={handleProtectPromptSecrets}
                 initialBuilderMode={webBuilderInitialMode}
                 onConfigureLlm={() => setQuickLlmModalOpen(true)}
                 onSaveTest={handleSaveWebTest}
@@ -2261,7 +2418,7 @@ const AppContent: React.FC = () => {
                       handleRunWebBatch(testIds, mode, concurrency, name, {
                         browsers,
                         browserMode,
-                        useReaAnalysis: false,
+                        useReaAnalysis: true,
                       })
                     }
                   />
@@ -2431,7 +2588,7 @@ const AppContent: React.FC = () => {
                   handleRunWebBatch(testIds, mode, concurrency, name, {
                     browsers,
                     browserMode,
-                    useReaAnalysis: false,
+                    useReaAnalysis: true,
                   })
                 }
                 onDeleteRuns={handleDeleteWebRuns}
@@ -2712,6 +2869,7 @@ const AppContent: React.FC = () => {
                 defaultMode={state.preferences.defaultExecutionMode}
                 searchQuery={searchQuery}
                 llmConfig={state.llmConfig}
+                governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
                 onConfigureLlm={() => setQuickLlmModalOpen(true)}
                 onSaveSuite={handleSaveWebSuite}
                 onDeleteSuites={handleDeleteWebSuites}
@@ -2731,7 +2889,7 @@ const AppContent: React.FC = () => {
                     suite.name,
                     {
                       suiteId: suite.id,
-                      useReaAnalysis: false,
+                      useReaAnalysis: suite.useReaAnalysis ?? true,
                       browser: activeBrowsers[0],
                       browsers: [...activeBrowsers],
                       browserMode: suite.browserMode || state.preferences.defaultExecutionMode,
@@ -3040,6 +3198,11 @@ const AppContent: React.FC = () => {
             onUpdateLlm={(nextLlm: LlmConfig) => {
               persistState((prev) => ({ ...prev, llmConfig: nextLlm }));
             }}
+            governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
+            credentialVault={state.credentialVault || []}
+            onUpdateGovernancePolicy={handleUpdateGovernancePolicy}
+            onSaveVaultEntry={handleSaveVaultEntry}
+            onDeleteVaultEntry={handleDeleteVaultEntry}
             preferences={state.preferences}
             onUpdate={(nextPrefs: AppPreferences) => {
               persistState((prev) => ({ ...prev, preferences: nextPrefs }));

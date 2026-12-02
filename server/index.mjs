@@ -31,6 +31,11 @@ import {
   generateRunReports,
   generateRunHtmlReportOnly,
   generateRunPdfReportOnly,
+  generateApiRunReports,
+  generateApiRunHtmlReportOnly,
+  generateApiRunPdfReportOnly,
+  generateApiChainReports,
+  generateApiChainHtmlReportOnly,
   generateBatchReports,
   generateBatchHtmlReportOnly,
   getReportFilePath,
@@ -53,6 +58,7 @@ import {
   decryptVaultEntriesForExecution,
   encryptLlmConfigForStorage,
   evaluateHighRiskExposureDecision,
+  mergeApiEnvironmentsForStorage,
   mergeVaultForStorage,
   normalizeGovernancePolicy,
   normalizeVaultPlaceholder,
@@ -62,6 +68,13 @@ import {
   sanitizeVaultForClient,
   scanPromptForSensitivePreview,
 } from './security-governance.mjs';
+import {
+  executeApiChain,
+  executeSingleApiTest,
+  generateApiDraftFromPrompt,
+  inspectApiWithRea,
+  probeApiEndpointWithPlaywright,
+} from './api-runner.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -186,6 +199,9 @@ const DEFAULT_STATE = {
   apiCollections: [],
   apiEnvironments: [],
   apiRuns: [],
+  apiChains: [],
+  apiChainRuns: [],
+  activeApiEnvironmentId: '',
   llmConfig: DEFAULT_LLM_CONFIG,
   governancePolicy: DEFAULT_GOVERNANCE_POLICY,
   credentialVault: [],
@@ -516,6 +532,15 @@ async function callLlmChat({
   }
 }
 
+function withNormalizedBaseUrl(llmConfig) {
+  if (!llmConfig || typeof llmConfig !== 'object') return llmConfig;
+  const preset = getProviderPreset(llmConfig.providerId);
+  return {
+    ...llmConfig,
+    baseUrl: normalizeBaseUrl(llmConfig.baseUrl, preset.defaultBaseUrl),
+  };
+}
+
 function isLlmReady(llmConfig) {
   if (!llmConfig || llmConfig.status === 'unconfigured' || !llmConfig.model?.trim()) return false;
   const preset = getProviderPreset(llmConfig.providerId);
@@ -599,224 +624,6 @@ function extractJsonArray(text) {
 
   throw new Error(`Response did not contain a valid JSON action array (${raw.slice(0, 80)}...)`);
 }
-
-/* -------------------------------------------------------------------------- */
-/*                         API ASSERTIONS & NL PARSING                        */
-/* -------------------------------------------------------------------------- */
-
-function interpolateVars(input, vars = {}) {
-  if (typeof input !== 'string') return input;
-  return input.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, key) => {
-    return key in vars ? String(vars[key]) : `{{${key}}}`;
-  });
-}
-
-function getByJsonPath(obj, pathStr) {
-  if (!obj || typeof obj !== 'object') return undefined;
-  const parts = String(pathStr).replace(/^\$\.?/, '').split('.').filter(Boolean);
-  let cur = obj;
-  for (const part of parts) {
-    if (cur == null || typeof cur !== 'object') return undefined;
-    cur = cur[part];
-  }
-  return cur;
-}
-
-function parseApiAssertionsDeterministic(instructions, responseMeta) {
-  const assertions = [];
-  const text = (instructions || '').trim();
-
-  const statusMatches = [...text.matchAll(/(?:status(?:\s+code)?(?:\s+is|\s+equals?|\s+==)?|returns?)\s+(\d{3})/gi)];
-  if (statusMatches.length > 0) {
-    const expectedList = statusMatches.map((m) => Number(m[1]));
-    assertions.push({
-      id: 'assert-status',
-      type: 'status_code',
-      label: `Status code equals ${expectedList.join(' or ')}`,
-      expected: expectedList.join(' or '),
-      actual: String(responseMeta.status),
-      passed: expectedList.includes(responseMeta.status),
-    });
-  } else {
-    assertions.push({
-      id: 'assert-status-2xx',
-      type: 'status_code',
-      label: 'Response status is 2xx',
-      expected: '200-299',
-      actual: String(responseMeta.status),
-      passed: responseMeta.status >= 200 && responseMeta.status < 300,
-    });
-  }
-
-  const timeMatch = text.match(/(?:under|below|less\s+than|<)\s*(\d+)\s*ms/i);
-  if (timeMatch) {
-    const threshold = Number(timeMatch[1]);
-    assertions.push({
-      id: 'assert-latency',
-      type: 'response_time',
-      label: `Response time < ${threshold}ms`,
-      expected: `< ${threshold}ms`,
-      actual: `${responseMeta.durationMs}ms`,
-      passed: responseMeta.durationMs < threshold,
-    });
-  }
-
-  const fieldMatches = [
-    ...text.matchAll(/(?:contains?|includes?|has|with)\s+(?:a\s+valid\s+|field\s+|key\s+)?["'`]?([a-zA-Z0-9_.-]{2,40})["'`]?/gi),
-  ];
-  const seenFields = new Set();
-  const bodyStr = responseMeta.bodyText || '';
-  let parsedJson = null;
-  try {
-    parsedJson = JSON.parse(bodyStr);
-  } catch {
-    parsedJson = null;
-  }
-
-  const stopWords = new Set(['that', 'the', 'this', 'valid', 'response', 'status', 'body', 'json', 'header', 'endpoint']);
-  for (const m of fieldMatches) {
-    const candidate = m[1];
-    const lower = candidate.toLowerCase();
-    if (stopWords.has(lower) || seenFields.has(lower)) continue;
-    seenFields.add(lower);
-
-    let passed = false;
-    let actual = 'Not found';
-
-    if (parsedJson && typeof parsedJson === 'object') {
-      const hasKey = (obj, target) => {
-        if (!obj || typeof obj !== 'object') return false;
-        if (Array.isArray(obj)) return obj.some((item) => hasKey(item, target));
-        for (const [k, v] of Object.entries(obj)) {
-          if (k.toLowerCase() === target.toLowerCase()) return true;
-          if (typeof v === 'string' && v.toLowerCase().includes(target.toLowerCase())) return true;
-          if (hasKey(v, target)) return true;
-        }
-        return false;
-      };
-      passed = hasKey(parsedJson, candidate);
-      actual = passed ? 'Present in JSON' : 'Missing from JSON';
-    } else {
-      passed = bodyStr.toLowerCase().includes(lower);
-      actual = passed ? 'Matched in body' : 'Not matched in body';
-    }
-
-    assertions.push({
-      id: `assert-field-${candidate}`,
-      type: 'json_field',
-      label: `Response contains "${candidate}"`,
-      expected: candidate,
-      actual,
-      passed,
-    });
-  }
-
-  return assertions;
-}
-
-async function evaluateApiAssertionsWithOptionalLlm(
-  instructions,
-  responseMeta,
-  llmConfig,
-  governancePolicy = DEFAULT_GOVERNANCE_POLICY,
-  decryptedVaultEntries = []
-) {
-  const deterministic = parseApiAssertionsDeterministic(instructions, responseMeta);
-  if (!instructions?.trim() || !isLlmReady(llmConfig)) {
-    return deterministic;
-  }
-
-  const govSession = createEphemeralGovernanceSession(governancePolicy, decryptedVaultEntries);
-  try {
-    const safeInstructions = govSession.sanitizeForLlm(instructions);
-    const safeBodyPreview = govSession.sanitizeForLlm((responseMeta.bodyText || '').slice(0, 1500));
-    const govDecision = govSession.evaluateDecision();
-    if (!govDecision.allowed || govDecision.forceLocalDeterministic) {
-      return deterministic;
-    }
-
-    const raw = await callLlmChat({
-      llmConfig,
-      zeroRetention: governancePolicy?.zeroRetentionMode !== false,
-      systemPrompt:
-        'You convert API validation instructions into a JSON array of assertions. Each item must have: {"type":"status_code"|"json_field"|"response_time"|"body_match","label":"...","field":"optional dot path","expected":"string"}. Return ONLY a valid JSON array.',
-      userPrompt: `Instructions:\n${safeInstructions}\n\nActual HTTP Status: ${responseMeta.status}\nResponse Body Preview:\n${safeBodyPreview}`,
-    });
-    const specs = extractJsonArray(raw);
-    if (!Array.isArray(specs) || specs.length === 0) return deterministic;
-
-    let parsedJson = null;
-    try {
-      parsedJson = JSON.parse(responseMeta.bodyText || '');
-    } catch {
-      parsedJson = null;
-    }
-
-    return specs.map((spec, idx) => {
-      const type = spec.type || 'body_match';
-      const label = spec.label || `Assertion ${idx + 1}`;
-      const expected = String(spec.expected ?? '');
-
-      if (type === 'status_code') {
-        const expectedCode = Number(expected);
-        const passed = !Number.isNaN(expectedCode)
-          ? responseMeta.status === expectedCode
-          : responseMeta.status >= 200 && responseMeta.status < 300;
-        return {
-          id: `llm-assert-${idx}`,
-          type: 'status_code',
-          label,
-          expected,
-          actual: String(responseMeta.status),
-          passed,
-        };
-      }
-
-      if (type === 'response_time') {
-        const ms = Number(expected.replace(/[^\d.]/g, ''));
-        const passed = !Number.isNaN(ms) && ms > 0 ? responseMeta.durationMs <= ms : true;
-        return {
-          id: `llm-assert-${idx}`,
-          type: 'response_time',
-          label,
-          expected: `${ms}ms`,
-          actual: `${responseMeta.durationMs}ms`,
-          passed,
-        };
-      }
-
-      if (type === 'json_field' && spec.field && parsedJson) {
-        const val = getByJsonPath(parsedJson, spec.field);
-        const exists = val !== undefined;
-        const passed = expected && expected !== 'exists' && expected !== 'present'
-          ? exists && String(val).toLowerCase().includes(expected.toLowerCase())
-          : exists;
-        return {
-          id: `llm-assert-${idx}`,
-          type: 'json_field',
-          label,
-          expected: expected || 'present',
-          actual: exists ? JSON.stringify(val) : 'undefined',
-          passed,
-        };
-      }
-
-      const bodyMatch = (responseMeta.bodyText || '').toLowerCase().includes(expected.toLowerCase());
-      return {
-        id: `llm-assert-${idx}`,
-        type: 'body_match',
-        label,
-        expected,
-        actual: bodyMatch ? 'Matched' : 'Not found in body',
-        passed: bodyMatch,
-      };
-    });
-    } catch {
-      return deterministic;
-    } finally {
-      govSession.destroy();
-    }
-  }
 
 /* -------------------------------------------------------------------------- */
 /*                       REAL PLAYWRIGHT WEB EXECUTION                        */
@@ -1337,6 +1144,9 @@ app.put('/api/state', async (req, res) => {
     const nextVault = Array.isArray(body.credentialVault)
       ? await mergeVaultForStorage(body.credentialVault, current.credentialVault || [])
       : current.credentialVault || [];
+    const nextEnvs = Array.isArray(body.apiEnvironments)
+      ? await mergeApiEnvironmentsForStorage(body.apiEnvironments, current.apiEnvironments || [])
+      : current.apiEnvironments || [];
     const nextPolicy = body.governancePolicy
       ? normalizeGovernancePolicy(body.governancePolicy)
       : normalizeGovernancePolicy(current.governancePolicy);
@@ -1347,6 +1157,7 @@ app.put('/api/state', async (req, res) => {
       llmConfig: nextLlm,
       governancePolicy: nextPolicy,
       credentialVault: nextVault,
+      apiEnvironments: nextEnvs,
       // Keep webRuns and webBatchRuns server-authoritative so stale client snapshots never drop runs or resurrect deleted runs
       webRuns: current.webRuns || [],
       webBatchRuns: current.webBatchRuns || [],
@@ -1512,16 +1323,23 @@ app.post('/api/agents/test', async (req, res) => {
   const { agentId = 'builtin-llm', llmConfig = null } = req.body || {};
   const startedAt = performance.now();
   const state = await readState();
-  const activeLlm = await resolveLlmConfig(llmConfig, state.llmConfig);
+  const activeLlm = withNormalizedBaseUrl(await resolveLlmConfig(llmConfig, state.llmConfig));
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
 
   if (!agentId || agentId === 'builtin-llm') {
     if (!isLlmReady(activeLlm)) {
-      return res.json({
-        ok: true,
-        agentId: 'builtin-llm',
-        latencyMs: Math.round(performance.now() - startedAt),
-        reply: 'Built-in deterministic natural-language parser is ready (no external LLM configured).',
-      });
+      if (governancePolicy.mode === 'local-only') {
+        return res.json({
+          ok: true,
+          agentId: 'builtin-llm',
+          latencyMs: Math.round(performance.now() - startedAt),
+          reply: 'Local-Only mode active: built-in deterministic parser is ready (no external LLM calls).',
+        });
+      }
+      return sendLlmNotConfigured(
+        res,
+        'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before testing or running AI agents.'
+      );
     }
     try {
       const reply = await callLlmChat({
@@ -1543,12 +1361,19 @@ app.post('/api/agents/test', async (req, res) => {
     }
   }
 
+  if (!isLlmReady(activeLlm)) {
+    return sendLlmNotConfigured(
+      res,
+      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model so this AI agent can route through your configured LLM.'
+    );
+  }
+
   try {
     const { output, agent, bridgeCalls, llmModel, llmProvider } = await runAiCliAgent({
       agentId,
       systemPrompt: 'Connectivity verification.',
       userPrompt: 'Reply with ONLY the word READY.',
-      llmConfig: isLlmReady(activeLlm) ? activeLlm : null,
+      llmConfig: activeLlm,
       timeoutMs: 60000,
     });
     res.json({
@@ -1592,7 +1417,7 @@ app.post('/api/enhance-prompt', async (req, res) => {
   }
 
   const state = await readState();
-  const activeLlm = await resolveLlmConfig(llmConfig, state.llmConfig);
+  const activeLlm = withNormalizedBaseUrl(await resolveLlmConfig(llmConfig, state.llmConfig));
   const effectiveAgentId = agentId || state.preferences?.selectedAiAgentId || 'builtin-llm';
   const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
   const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
@@ -1622,8 +1447,16 @@ app.post('/api/enhance-prompt', async (req, res) => {
           governance: governanceSession.getSummary({ localFallbackUsed: true }),
         });
       }
+      const lines = sanitizedDraft
+        .split(/\r?\n+|;+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const enhancedApi =
+        lines.length > 1
+          ? lines.map((l, i) => `${i + 1}. ${l.replace(/^\d+[.)]\s*/, '')}`).join('\n')
+          : `1. Send ${method || 'GET'} request to ${sanitizedUrl || 'target endpoint'}\n2. Verify response status is 2xx\n3. Validate: ${sanitizedDraft}`;
       return res.json({
-        enhanced: trimmed,
+        enhanced: governanceSession.resolveEphemeralSecTokensOnly(enhancedApi),
         source: 'local-governed',
         governance: governanceSession.getSummary({ localFallbackUsed: true }),
       });
@@ -1688,11 +1521,29 @@ app.post('/api/enhance-prompt', async (req, res) => {
     }
 
     const zeroRetention = governancePolicy.zeroRetentionMode !== false;
+    let apiProbeContext = '';
+    if (workspace === 'api') {
+      const rawUrl = String(url || '').trim();
+      const upperMethod = String(method || 'GET').toUpperCase();
+      if (/^https?:\/\//i.test(rawUrl) && ['GET', 'HEAD'].includes(upperMethod)) {
+        const probe = await probeApiEndpointWithPlaywright({
+          url: rawUrl,
+          method: upperMethod,
+          governancePolicy,
+          decryptedVault,
+          timeoutMs: 5000,
+        }).catch(() => null);
+        if (probe) {
+          apiProbeContext = `\n\n=== LIVE PLAYWRIGHT API RESPONSE SAMPLE (REDACTED) ===\nObserved Schema: ${probe.schemaSummary}\nSample Preview:\n${probe.samplePreview}`;
+        }
+      }
+    }
+
     const systemPrompt =
       workspace === 'api'
-        ? `${zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : ''}You refine natural-language API test instructions into clear, numbered validation steps (HTTP method, status code, latency threshold, and JSON fields). Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim. Return only the refined instructions.`
+        ? `${zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : ''}You refine natural-language API test instructions into clear, numbered validation steps (HTTP method, status code, latency threshold, and ONLY the actual JSON fields observed in the response sample if one is provided). Never invent example resource names like posts/comments/users unless they appear in the observed JSON keys. Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim. Return only the refined instructions.`
         : `${zeroRetention ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n` : ''}You refine natural-language web E2E test instructions into clear, line-by-line browser automation steps (open URL, fill inputs, click buttons, verify visible UI state) grounded in any observed REA/DOM controls and compatible with the chosen execution engine and settings. Preserve any {{SEC_*}} or {{VAULT_*}} placeholders verbatim. Return only the refined step-by-step instructions.${engineContext}${reaContext}`;
-    const userPrompt = `Target: ${method ? `${method} ` : ''}${sanitizedUrl}\nDraft instructions:\n${sanitizedDraft}`;
+    const userPrompt = `Target: ${method ? `${method} ` : ''}${sanitizedUrl}\nDraft instructions:\n${sanitizedDraft}${apiProbeContext}`;
 
     if (effectiveAgentId && effectiveAgentId !== 'builtin-llm') {
       try {
@@ -3272,16 +3123,25 @@ app.get('/api/batch-reports/:batchId/pdf', async (req, res) => {
   }
 });
 
+async function ensureRunReportGenerated(runId) {
+  const state = await readState();
+  const webRun = (state.webRuns || []).find((r) => r.id === runId);
+  if (webRun) return generateRunReports(webRun);
+  const apiRun = (state.apiRuns || []).find((r) => r.id === runId);
+  if (apiRun) return generateApiRunReports(apiRun);
+  const chainRun = (state.apiChainRuns || []).find((c) => c.id === runId);
+  if (chainRun) return generateApiChainReports(chainRun);
+  return null;
+}
+
 app.get('/api/reports/:runId/html', async (req, res) => {
   try {
     let filePath;
     try {
       filePath = await getReportFilePath(req.params.runId, 'html');
     } catch {
-      const state = await readState();
-      const run = state.webRuns.find((r) => r.id === req.params.runId);
-      if (!run) return res.status(404).json({ error: 'Report not found.' });
-      await generateRunReports(run);
+      const generated = await ensureRunReportGenerated(req.params.runId);
+      if (!generated) return res.status(404).json({ error: 'Report not found.' });
       filePath = await getReportFilePath(req.params.runId, 'html');
     }
     if (req.query.download === '1') {
@@ -3299,10 +3159,8 @@ app.get('/api/reports/:runId/pdf', async (req, res) => {
     try {
       filePath = await getReportFilePath(req.params.runId, 'pdf');
     } catch {
-      const state = await readState();
-      const run = state.webRuns.find((r) => r.id === req.params.runId);
-      if (!run) return res.status(404).json({ error: 'Report not found.' });
-      await generateRunReports(run);
+      const generated = await ensureRunReportGenerated(req.params.runId);
+      if (!generated) return res.status(404).json({ error: 'Report not found.' });
       filePath = await getReportFilePath(req.params.runId, 'pdf');
     }
     if (req.query.download === '1') {
@@ -3325,12 +3183,19 @@ app.get('/api/reports/:runId/screenshots/:step', async (req, res) => {
 
 app.post('/api/reports/:runId/regenerate', async (req, res) => {
   try {
-    const state = await readState();
-    const run = state.webRuns.find((r) => r.id === req.params.runId);
-    if (!run) return res.status(404).json({ error: 'Run not found.' });
-    const reportFiles = await generateRunReports(run);
-    const updatedRuns = state.webRuns.map((r) => (r.id === run.id ? { ...r, reportFiles } : r));
-    await writeState({ ...state, webRuns: updatedRuns });
+    const reportFiles = await ensureRunReportGenerated(req.params.runId);
+    if (!reportFiles) return res.status(404).json({ error: 'Run not found.' });
+    await withStateLock(async () => {
+      const latest = await readState();
+      await writeStateUnlocked({
+        ...latest,
+        webRuns: (latest.webRuns || []).map((r) => (r.id === req.params.runId ? { ...r, reportFiles } : r)),
+        apiRuns: (latest.apiRuns || []).map((r) => (r.id === req.params.runId ? { ...r, reportFiles } : r)),
+        apiChainRuns: (latest.apiChainRuns || []).map((c) =>
+          c.id === req.params.runId ? { ...c, reportFiles } : c
+        ),
+      });
+    });
     res.json({ ok: true, reportFiles });
   } catch (err) {
     res.status(500).json({ ok: false, error: err?.message || 'Failed to regenerate report.' });
@@ -3373,210 +3238,633 @@ app.post('/api/web-batch-runs/delete', async (req, res) => {
 
 /* ------------------------------ API EXECUTION ----------------------------- */
 
-app.post('/api/execute-api', async (req, res) => {
+async function saveVaultEntryServerSide(entry) {
+  let savedEntry = null;
+  await withStateLock(async () => {
+    const current = await readState();
+    const existing = Array.isArray(current.credentialVault) ? current.credentialVault : [];
+    const placeholder = normalizeVaultPlaceholder(entry.placeholder || entry.name);
+    const existingByPlaceholder = existing.find(
+      (v) => normalizeVaultPlaceholder(v.placeholder || v.name) === placeholder
+    );
+    const entryId =
+      existingByPlaceholder?.id || `vault_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
+    const filtered = existing.filter((v) => v.id !== entryId);
+    const mergedItem = {
+      id: entryId,
+      name: String(entry.name || placeholder).trim(),
+      placeholder,
+      category: entry.category || 'credential',
+      description: String(entry.description || '').trim(),
+      value: entry.value,
+    };
+    const nextVault = await mergeVaultForStorage([mergedItem, ...filtered], existing);
+    await writeStateUnlocked({ ...current, credentialVault: nextVault });
+    savedEntry = { id: entryId, name: mergedItem.name, placeholder };
+  });
+  return savedEntry;
+}
+
+const liveApiExecutions = new Map();
+
+function emitApiRunEvent(execState) {
+  const payload = JSON.stringify(execState.run);
+  for (const sub of execState.subscribers) {
+    try {
+      sub.write(`data: ${payload}\n\n`);
+    } catch {
+      // ignore closed stream
+    }
+  }
+}
+
+app.post('/api/execute-api/start', async (req, res) => {
   const {
+    testId = '',
+    name = 'API Test',
+    projectId = '',
+    environmentId = '',
     method = 'GET',
     url = '',
+    endpoint = '',
     params = [],
     headers = [],
     auth = { type: 'none' },
     bodyType = 'json',
+    rawSubType = 'text',
     body = '',
     formData = [],
+    graphqlQuery = '',
+    graphqlVariables = '',
     instructions = '',
+    assertions = [],
+    extractions = [],
     variables = {},
     llmConfig = null,
+    aiAgentId = '',
     timeoutMs = 15000,
+    followRedirects = true,
+    ignoreHttpsErrors = false,
   } = req.body || {};
 
-  const resolvedUrlRaw = interpolateVars(url.trim(), variables);
-  if (!resolvedUrlRaw) {
-    return res.status(400).json({ error: 'Endpoint URL is required.' });
-  }
-
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(resolvedUrlRaw);
-  } catch {
-    return res.status(400).json({ error: `Invalid URL: ${resolvedUrlRaw}` });
-  }
-
   const state = await readState();
-  const activeLlm = await resolveLlmConfig(llmConfig, state.llmConfig);
+  const activeLlm = withNormalizedBaseUrl(await resolveLlmConfig(llmConfig, state.llmConfig));
   const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
-  if (governancePolicy.mode !== 'local-only' && String(instructions || '').trim() && !isLlmReady(activeLlm)) {
+  const effectiveAgentId = aiAgentId || state.preferences?.selectedAiAgentId || 'builtin-llm';
+
+  if (
+    governancePolicy.mode !== 'local-only' &&
+    String(instructions || '').trim() &&
+    !isLlmReady(activeLlm)
+  ) {
     return sendLlmNotConfigured(
       res,
       'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running an API test with prompt instructions.'
     );
   }
 
-  for (const param of params) {
-    if (param.enabled !== false && param.key) {
-      parsedUrl.searchParams.set(
-        interpolateVars(param.key, variables),
-        interpolateVars(param.value || '', variables)
-      );
-    }
-  }
+  const project = (state.apiProjects || []).find((p) => p.id === projectId) || null;
+  const env =
+    (environmentId && (state.apiEnvironments || []).find((e) => e.id === environmentId)) ||
+    (state.activeApiEnvironmentId &&
+      (state.apiEnvironments || []).find((e) => e.id === state.activeApiEnvironmentId)) ||
+    null;
 
-  const requestHeaders = {};
-  for (const h of headers) {
-    if (h.enabled !== false && h.key) {
-      requestHeaders[interpolateVars(h.key, variables)] = interpolateVars(h.value || '', variables);
-    }
-  }
+  const agentMeta = AI_AGENT_CATALOG.find((a) => a.id === effectiveAgentId) || AI_AGENT_CATALOG[0];
+  const pwEnv = await inspectPlaywrightEnvironment().catch(() => null);
+  const runId = `arun_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const startedAt = new Date().toISOString();
 
-  if (auth?.type === 'bearer' && auth.token) {
-    requestHeaders['Authorization'] = `Bearer ${interpolateVars(auth.token, variables)}`;
-  } else if (auth?.type === 'basic' && (auth.username || auth.password)) {
-    const user = interpolateVars(auth.username || '', variables);
-    const pass = interpolateVars(auth.password || '', variables);
-    requestHeaders['Authorization'] = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
-  } else if (auth?.type === 'apikey' && auth.keyName && auth.keyValue) {
-    const keyName = interpolateVars(auth.keyName, variables);
-    const keyValue = interpolateVars(auth.keyValue, variables);
-    if (auth.in === 'query') {
-      parsedUrl.searchParams.set(keyName, keyValue);
-    } else {
-      requestHeaders[keyName] = keyValue;
-    }
-  }
+  const initialRun = {
+    id: runId,
+    testId: testId || `quick_${Date.now()}`,
+    testName: name,
+    projectId: projectId || project?.id || '',
+    projectName: project?.name || 'API Project',
+    environmentName: env?.name,
+    status: 'Running',
+    startedAt,
+    durationMs: 0,
+    aiAgentId: effectiveAgentId,
+    aiAgentName: agentMeta?.name || effectiveAgentId,
+    llmProvider: isLlmReady(activeLlm) ? activeLlm.providerId : undefined,
+    llmModel: isLlmReady(activeLlm) ? activeLlm.model : undefined,
+    engineInfo: pwEnv
+      ? {
+          engine: 'Playwright APIRequestContext',
+          playwrightCoreVersion: pwEnv.playwrightCoreVersion || null,
+          playwrightCorePath: pwEnv.playwrightCorePath || null,
+          playwrightGlobalVersion: pwEnv.playwrightGlobalVersion || null,
+          playwrightGlobalPath: pwEnv.playwrightGlobalPath || null,
+          cliVersion: pwEnv.cliVersion || null,
+          nodeVersion: pwEnv.nodeVersion || process.version,
+          platform: pwEnv.platform || `${process.platform} (${process.arch})`,
+        }
+      : null,
+    steps: [
+      {
+        stepNumber: 1,
+        action: 'Resolve environment variables & encrypted Vault secrets',
+        status: 'Running',
+        durationMs: 0,
+        toolUsed: 'Governance Vault',
+        startedAt,
+      },
+      {
+        stepNumber: 2,
+        action: 'Initialize local Playwright APIRequestContext',
+        status: 'Pending',
+        durationMs: 0,
+        toolUsed: 'playwright-core',
+      },
+      {
+        stepNumber: 3,
+        action: `Execute ${String(method || 'GET').toUpperCase()} request via Playwright`,
+        status: 'Pending',
+        durationMs: 0,
+        toolUsed: 'APIRequestContext.fetch',
+      },
+      {
+        stepNumber: 4,
+        action: 'Evaluate AI instructions & response assertions',
+        status: 'Pending',
+        durationMs: 0,
+        toolUsed: agentMeta?.name || effectiveAgentId,
+      },
+      {
+        stepNumber: 5,
+        action: 'REA security audit & zero-leak secret redaction',
+        status: 'Pending',
+        durationMs: 0,
+        toolUsed: 'REA Security',
+      },
+    ],
+    request: {
+      method: String(method || 'GET').toUpperCase(),
+      url: endpoint || url,
+      headers: {},
+      body: '',
+    },
+    response: {
+      statusCode: 0,
+      statusText: 'Running...',
+      durationMs: 0,
+      sizeBytes: 0,
+      headers: {},
+      cookies: {},
+      body: '',
+      isJson: false,
+    },
+    assertions: [],
+    extractedVariables: [],
+    governance: null,
+    reaSecurityAudit: null,
+    logs: [`[${startedAt}] Starting Playwright API execution (${pwEnv?.playwrightCoreVersion ? `v${pwEnv.playwrightCoreVersion}` : 'local'})...`],
+    error: null,
+  };
 
-  let fetchBody = undefined;
-  const upperMethod = method.toUpperCase();
-  if (!['GET', 'HEAD'].includes(upperMethod)) {
-    if (bodyType === 'form-data') {
-      const form = new URLSearchParams();
-      for (const item of formData) {
-        if (item.enabled !== false && item.key) {
-          form.append(interpolateVars(item.key, variables), interpolateVars(item.value || '', variables));
+  const execState = {
+    run: initialRun,
+    subscribers: new Set(),
+    stopped: false,
+    apiContext: null,
+    startedPerf: performance.now(),
+  };
+  liveApiExecutions.set(runId, execState);
+
+  (async () => {
+    try {
+      const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
+      const result = await executeSingleApiTest({
+        test: {
+          name,
+          method,
+          endpoint: endpoint || url,
+          params,
+          headers,
+          auth,
+          bodyType,
+          rawSubType,
+          body,
+          formData,
+          graphqlQuery,
+          graphqlVariables,
+          instructions,
+          assertions,
+          extractions,
+          timeoutMs,
+          followRedirects,
+          ignoreHttpsErrors,
+        },
+        project,
+        environment: env,
+        extraVariables: variables,
+        decryptedVault,
+        governancePolicy,
+        llmConfig: activeLlm,
+        agentId: effectiveAgentId,
+        callLlmChat,
+        extractJsonArray,
+        saveToVaultFn: saveVaultEntryServerSide,
+        onContextCreated: (ctx) => {
+          execState.apiContext = ctx;
+        },
+        isAborted: () => execState.stopped,
+        onProgress: (prog) => {
+          execState.run = {
+            ...execState.run,
+            durationMs: Math.round(performance.now() - execState.startedPerf),
+            ...(prog.steps ? { steps: prog.steps } : {}),
+            ...(prog.logs ? { logs: prog.logs } : {}),
+            ...(prog.engineInfo ? { engineInfo: prog.engineInfo } : {}),
+            ...(prog.request ? { request: prog.request } : {}),
+            ...(prog.response ? { response: prog.response } : {}),
+            ...(prog.assertions ? { assertions: prog.assertions } : {}),
+            ...(prog.extractedVariables ? { extractedVariables: prog.extractedVariables } : {}),
+            ...(prog.reaSecurityAudit ? { reaSecurityAudit: prog.reaSecurityAudit } : {}),
+          };
+          emitApiRunEvent(execState);
+        },
+      });
+
+      const completedAt = new Date().toISOString();
+      const durationMs = Math.max(20, Math.round(performance.now() - execState.startedPerf));
+      if (!result.ok && !result.aborted) {
+        execState.run = {
+          ...execState.run,
+          status: 'Failed',
+          completedAt,
+          durationMs,
+          error: result.error || 'Invalid API configuration.',
+          governance: result.governance || execState.run.governance,
+          logs: [...(execState.run.logs || []), `[${completedAt}] ERROR: ${result.error || 'Execution blocked'}`],
+        };
+      } else {
+        const finalStatus = execState.stopped || result.aborted || result.status === 'stopped'
+          ? 'Stopped'
+          : result.status === 'passed'
+            ? 'Passed'
+            : 'Failed';
+        execState.run = {
+          ...execState.run,
+          status: finalStatus,
+          completedAt,
+          durationMs,
+          aiAgentId: result.aiAgentId || effectiveAgentId,
+          aiAgentName: result.aiAgentName || execState.run.aiAgentName,
+          llmProvider: result.llmProvider || execState.run.llmProvider,
+          llmModel: result.llmModel || execState.run.llmModel,
+          bridgeCalls: result.bridgeCalls,
+          engineInfo: result.engineInfo || execState.run.engineInfo,
+          steps: result.steps || execState.run.steps,
+          request: result.request || execState.run.request,
+          response: result.response || execState.run.response,
+          assertions: result.assertions || [],
+          extractedVariables: result.extractedVariables || [],
+          governance: result.governance || null,
+          reaSecurityAudit: result.reaSecurityAudit || null,
+          logs: result.logs || execState.run.logs,
+          error: result.error || null,
+        };
+      }
+
+      try {
+        execState.run.reportFiles = await generateApiRunHtmlReportOnly(execState.run);
+      } catch {
+        // ignore report generation error
+      }
+
+      await withStateLock(async () => {
+        const latest = await readState();
+        const updatedRuns = [execState.run, ...(latest.apiRuns || []).filter((r) => r.id !== runId)].slice(0, 120);
+        const updatedTests = (latest.apiTests || []).map((t) =>
+          t.id === execState.run.testId
+            ? { ...t, lastStatus: execState.run.status, lastExecutedAt: completedAt }
+            : t
+        );
+        await writeStateUnlocked({ ...latest, apiRuns: updatedRuns, apiTests: updatedTests });
+      });
+
+      emitApiRunEvent(execState);
+      for (const sub of execState.subscribers) {
+        try {
+          sub.write('event: done\ndata: {}\n\n');
+          sub.end();
+        } catch {
+          // ignore
         }
       }
-      fetchBody = form.toString();
-      if (!requestHeaders['Content-Type']) {
-        requestHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
+      execState.subscribers.clear();
+
+      void generateApiRunPdfReportOnly(execState.run)
+        .then(async (pdfReportFiles) => {
+          execState.run.reportFiles = pdfReportFiles;
+          await withStateLock(async () => {
+            const latest = await readState();
+            await writeStateUnlocked({
+              ...latest,
+              apiRuns: (latest.apiRuns || []).map((r) =>
+                r.id === runId ? { ...r, reportFiles: pdfReportFiles } : r
+              ),
+            });
+          });
+        })
+        .catch(() => {});
+    } catch (err) {
+      const completedAt = new Date().toISOString();
+      execState.run = {
+        ...execState.run,
+        status: execState.stopped ? 'Stopped' : 'Failed',
+        completedAt,
+        durationMs: Math.round(performance.now() - execState.startedPerf),
+        error: err?.message || 'Playwright API execution crashed.',
+      };
+      emitApiRunEvent(execState);
+      for (const sub of execState.subscribers) {
+        try {
+          sub.write('event: done\ndata: {}\n\n');
+          sub.end();
+        } catch {
+          // ignore
+        }
       }
-    } else if (body && body.trim()) {
-      fetchBody = interpolateVars(body, variables);
-      if (bodyType === 'json' && !requestHeaders['Content-Type']) {
-        requestHeaders['Content-Type'] = 'application/json';
-      }
+      execState.subscribers.clear();
     }
+  })();
+
+  res.json({ runId, run: initialRun });
+});
+
+app.get('/api/execute-api/stream/:runId', (req, res) => {
+  const execState = liveApiExecutions.get(req.params.runId);
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  if (!execState) {
+    res.write('event: done\ndata: {}\n\n');
+    res.end();
+    return;
   }
 
-  const startedAt = performance.now();
-  const logs = [
-    `[${new Date().toISOString()}] Preparing ${upperMethod} ${parsedUrl.toString()}`,
-    `[${new Date().toISOString()}] Headers: ${Object.keys(requestHeaders).length} configured`,
-  ];
+  res.write(`data: ${JSON.stringify(execState.run)}\n\n`);
+  if (execState.run.status !== 'Running') {
+    res.write('event: done\ndata: {}\n\n');
+    res.end();
+    return;
+  }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  execState.subscribers.add(res);
+  req.on('close', () => {
+    execState.subscribers.delete(res);
+  });
+});
+
+app.post('/api/execute-api/stop/:runId', async (req, res) => {
+  const execState = liveApiExecutions.get(req.params.runId);
+  if (!execState) return res.json({ ok: true });
+  execState.stopped = true;
+  if (execState.apiContext) {
+    await execState.apiContext.dispose().catch(() => {});
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/execute-api', async (req, res) => {
+  const {
+    method = 'GET',
+    url = '',
+    endpoint = '',
+    name = 'API Test',
+    projectId = '',
+    environmentId = '',
+    params = [],
+    headers = [],
+    auth = { type: 'none' },
+    bodyType = 'json',
+    rawSubType = 'text',
+    body = '',
+    formData = [],
+    graphqlQuery = '',
+    graphqlVariables = '',
+    instructions = '',
+    assertions = [],
+    extractions = [],
+    variables = {},
+    llmConfig = null,
+    aiAgentId = '',
+    timeoutMs = 15000,
+    followRedirects = true,
+    ignoreHttpsErrors = false,
+  } = req.body || {};
+
+  const state = await readState();
+  const activeLlm = withNormalizedBaseUrl(await resolveLlmConfig(llmConfig, state.llmConfig));
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  const effectiveAgentId = aiAgentId || state.preferences?.selectedAiAgentId || 'builtin-llm';
+
+  if (
+    governancePolicy.mode !== 'local-only' &&
+    String(instructions || '').trim() &&
+    !isLlmReady(activeLlm)
+  ) {
+    return sendLlmNotConfigured(
+      res,
+      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running an API test with prompt instructions.'
+    );
+  }
+
+  const project = (state.apiProjects || []).find((p) => p.id === projectId) || null;
+  const env =
+    (environmentId && (state.apiEnvironments || []).find((e) => e.id === environmentId)) ||
+    (state.activeApiEnvironmentId &&
+      (state.apiEnvironments || []).find((e) => e.id === state.activeApiEnvironmentId)) ||
+    null;
+
+  const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
+  const result = await executeSingleApiTest({
+    test: {
+      name,
+      method,
+      endpoint: endpoint || url,
+      params,
+      headers,
+      auth,
+      bodyType,
+      rawSubType,
+      body,
+      formData,
+      graphqlQuery,
+      graphqlVariables,
+      instructions,
+      assertions,
+      extractions,
+      timeoutMs,
+      followRedirects,
+      ignoreHttpsErrors,
+    },
+    project,
+    environment: env,
+    extraVariables: variables,
+    decryptedVault,
+    governancePolicy,
+    llmConfig: activeLlm,
+    agentId: effectiveAgentId,
+    callLlmChat,
+    extractJsonArray,
+    saveToVaultFn: saveVaultEntryServerSide,
+  });
+
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ok: false,
+      code: result.code,
+      error: result.error,
+      governance: result.governance,
+    });
+  }
+
+  const latestState = await readState();
+  const safeVault = await sanitizeVaultForClient(latestState.credentialVault || []);
+
+  res.json({
+    status: result.status,
+    aiAgentId: result.aiAgentId,
+    aiAgentName: result.aiAgentName,
+    llmProvider: result.llmProvider,
+    llmModel: result.llmModel,
+    bridgeCalls: result.bridgeCalls,
+    engineInfo: result.engineInfo || null,
+    steps: result.steps || [],
+    request: result.request,
+    response: result.response,
+    assertions: result.assertions,
+    extractedVariables: result.extractedVariables,
+    governance: result.governance,
+    reaSecurityAudit: result.reaSecurityAudit,
+    logs: result.logs,
+    error: result.error,
+    credentialVault: safeVault,
+  });
+});
+
+app.post('/api/execute-api-chain', async (req, res) => {
+  const { chain = null, chainId = '', environmentId = '', aiAgentId = '', llmConfig = null } =
+    req.body || {};
+
+  const state = await readState();
+  const targetChain =
+    chain || (chainId ? (state.apiChains || []).find((c) => c.id === chainId) : null);
+  if (!targetChain || !Array.isArray(targetChain.steps) || targetChain.steps.length === 0) {
+    return res.status(400).json({ error: 'API Chain must include at least one step.' });
+  }
+
+  const activeLlm = withNormalizedBaseUrl(await resolveLlmConfig(llmConfig, state.llmConfig));
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  const effectiveAgentId =
+    aiAgentId || targetChain.aiAgentId || state.preferences?.selectedAiAgentId || 'builtin-llm';
+
+  const testsById = new Map((state.apiTests || []).map((t) => [t.id, t]));
+  const chainHasPrompts =
+    Boolean(String(targetChain.instructions || '').trim()) ||
+    targetChain.steps.some((st) => {
+      if (st.enabled === false) return false;
+      const t = testsById.get(st.testId);
+      return Boolean(String(t?.instructions || '').trim());
+    });
+  if (governancePolicy.mode !== 'local-only' && chainHasPrompts && !isLlmReady(activeLlm)) {
+    return sendLlmNotConfigured(
+      res,
+      'LLM is not configured in Settings. Configure an AI provider, API key (if required), and model before running an API chain with AI prompts.'
+    );
+  }
+  const project = (state.apiProjects || []).find((p) => p.id === targetChain.projectId) || null;
+  const resolvedEnvId = environmentId || targetChain.environmentId || state.activeApiEnvironmentId;
+  const env = resolvedEnvId
+    ? (state.apiEnvironments || []).find((e) => e.id === resolvedEnvId) || null
+    : null;
+
+  const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
+  const result = await executeApiChain({
+    chain: targetChain,
+    testsById,
+    project,
+    environment: env,
+    decryptedVault,
+    governancePolicy,
+    llmConfig: activeLlm,
+    agentId: effectiveAgentId,
+    callLlmChat,
+    extractJsonArray,
+    saveToVaultFn: saveVaultEntryServerSide,
+  });
+
+  if (!result.ok) {
+    return res.status(400).json({
+      ok: false,
+      code: result.code,
+      error: result.error,
+    });
+  }
 
   try {
-    const response = await fetch(parsedUrl.toString(), {
-      method: upperMethod,
-      headers: requestHeaders,
-      body: fetchBody,
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    const rawText = await response.text();
-    const durationMs = Math.round(performance.now() - startedAt);
-    const sizeBytes = Buffer.byteLength(rawText, 'utf8');
-
-    const responseHeaders = {};
-    response.headers.forEach((value, key) => {
-      responseHeaders[key] = value;
-    });
-
-    let formattedBody = rawText;
-    let isJson = false;
-    try {
-      const parsed = JSON.parse(rawText);
-      formattedBody = JSON.stringify(parsed, null, 2);
-      isJson = true;
-    } catch {
-      // leave raw text
-    }
-
-    logs.push(`[${new Date().toISOString()}] Received HTTP ${response.status} ${response.statusText} (${durationMs}ms, ${sizeBytes} B)`);
-
-    const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
-    const assertions = await evaluateApiAssertionsWithOptionalLlm(
-      instructions,
-      { status: response.status, durationMs, bodyText: rawText },
-      activeLlm,
-      governancePolicy,
-      decryptedVault
-    );
-
-    for (const a of assertions) {
-      logs.push(`[${new Date().toISOString()}] Assertion "${a.label}": ${a.passed ? 'PASSED' : 'FAILED'} (actual: ${a.actual})`);
-    }
-
-    const allPassed = assertions.every((a) => a.passed);
-
-    res.json({
-      status: allPassed ? 'passed' : 'failed',
-      request: {
-        method: upperMethod,
-        url: parsedUrl.toString(),
-        headers: requestHeaders,
-        body: fetchBody || '',
-      },
-      response: {
-        statusCode: response.status,
-        statusText: response.statusText,
-        durationMs,
-        sizeBytes,
-        headers: responseHeaders,
-        body: formattedBody,
-        isJson,
-      },
-      assertions,
-      logs,
-      error: allPassed ? null : 'One or more response assertions did not pass.',
-    });
-  } catch (err) {
-    clearTimeout(timeout);
-    const durationMs = Math.round(performance.now() - startedAt);
-    const message = err?.name === 'AbortError' ? `Request timed out after ${timeoutMs}ms.` : err?.message || 'Network request failed.';
-    logs.push(`[${new Date().toISOString()}] ERROR: ${message}`);
-
-    res.json({
-      status: 'failed',
-      request: {
-        method: upperMethod,
-        url: parsedUrl.toString(),
-        headers: requestHeaders,
-        body: fetchBody || '',
-      },
-      response: {
-        statusCode: 0,
-        statusText: 'Request Failed',
-        durationMs,
-        sizeBytes: 0,
-        headers: {},
-        body: '',
-        isJson: false,
-      },
-      assertions: [
-        {
-          id: 'assert-network',
-          type: 'network',
-          label: 'HTTP request completes without network error',
-          expected: 'Connected',
-          actual: message,
-          passed: false,
-        },
-      ],
-      logs,
-      error: message,
-    });
+    result.chainRun.reportFiles = await generateApiChainHtmlReportOnly(result.chainRun);
+  } catch {
+    // ignore report error
   }
+  void generateApiChainReports(result.chainRun).catch(() => {});
+
+  const latestState = await readState();
+  const safeVault = await sanitizeVaultForClient(latestState.credentialVault || []);
+  res.json({ ok: true, chainRun: result.chainRun, credentialVault: safeVault });
+});
+
+app.post('/api/api-tests/ai-draft', async (req, res) => {
+  const { prompt = '', baseUrl = '', aiAgentId = '', llmConfig = null } = req.body || {};
+  if (!String(prompt || '').trim()) {
+    return res.status(400).json({ error: 'Describe what API request you want to build.' });
+  }
+
+  const state = await readState();
+  const activeLlm = withNormalizedBaseUrl(await resolveLlmConfig(llmConfig, state.llmConfig));
+  const governancePolicy = normalizeGovernancePolicy(state.governancePolicy);
+  const effectiveAgentId = aiAgentId || state.preferences?.selectedAiAgentId || 'builtin-llm';
+
+  if (governancePolicy.mode !== 'local-only' && !isLlmReady(activeLlm)) {
+    return sendLlmNotConfigured(
+      res,
+      'LLM is not configured in Settings. Configure an AI provider and model to generate API tests from natural language (or switch Governance Mode to Local-Only).'
+    );
+  }
+
+  const decryptedVault = await decryptVaultEntriesForExecution(state.credentialVault || []);
+  const result = await generateApiDraftFromPrompt({
+    prompt,
+    baseUrl,
+    llmConfig: activeLlm,
+    agentId: effectiveAgentId,
+    governancePolicy,
+    decryptedVault,
+    callLlmChat,
+  });
+
+  if (!result.ok) {
+    return res.status(400).json({ ok: false, code: result.code, error: result.error });
+  }
+  res.json(result);
+});
+
+app.post('/api/api-tests/inspect-rea', async (req, res) => {
+  const { url = '', openApiJson = '', timeoutMs = 20000 } = req.body || {};
+  const result = await inspectApiWithRea({
+    targetUrl: url,
+    openApiJsonText: openApiJson,
+    timeoutMs: Number(timeoutMs) || 20000,
+    sharedReaClient,
+    inspectWebsiteWithPlaywrightAndRea,
+  });
+  res.json(result);
 });
 
 // Serve built frontend when dist/ exists

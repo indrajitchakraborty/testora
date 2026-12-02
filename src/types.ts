@@ -680,7 +680,7 @@ export interface PlaywrightCliStatus {
   checkedAt?: string;
 }
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
 export interface KeyValuePair {
   id: string;
@@ -701,7 +701,54 @@ export interface ApiAuthConfig {
   in?: 'header' | 'query';
 }
 
-export type BodyFormat = 'json' | 'raw' | 'form-data';
+export type BodyFormat =
+  | 'none'
+  | 'json'
+  | 'raw'
+  | 'form-data'
+  | 'x-www-form-urlencoded'
+  | 'graphql';
+
+export type RawBodySubType = 'text' | 'json' | 'xml' | 'html' | 'javascript';
+
+export type ApiExtractionSource = 'json_body' | 'header' | 'cookie' | 'status_code' | 'regex_body';
+
+export interface ApiExtractionRule {
+  id: string;
+  variableName: string;
+  source: ApiExtractionSource;
+  path: string;
+  isSecret: boolean;
+  saveToVault?: boolean;
+  enabled: boolean;
+}
+
+export type ApiStructuredAssertionType =
+  | 'status_code'
+  | 'json_field'
+  | 'header'
+  | 'response_time'
+  | 'body_match';
+
+export type ApiAssertionOperator =
+  | 'equals'
+  | 'not_equals'
+  | 'contains'
+  | 'not_contains'
+  | 'exists'
+  | 'not_empty'
+  | 'gt'
+  | 'lt'
+  | 'matches';
+
+export interface ApiStructuredAssertion {
+  id: string;
+  type: ApiStructuredAssertionType;
+  target?: string;
+  operator: ApiAssertionOperator;
+  expected: string;
+  enabled: boolean;
+}
 
 export interface ApiProject {
   id: string;
@@ -724,9 +771,18 @@ export interface ApiTest {
   headers: KeyValuePair[];
   auth: ApiAuthConfig;
   bodyType: BodyFormat;
+  rawSubType?: RawBodySubType;
   body: string;
   formData: KeyValuePair[];
+  graphqlQuery?: string;
+  graphqlVariables?: string;
   instructions: string;
+  aiAgentId?: AiAgentId;
+  assertions?: ApiStructuredAssertion[];
+  extractions?: ApiExtractionRule[];
+  timeoutMs?: number;
+  followRedirects?: boolean;
+  ignoreHttpsErrors?: boolean;
   lastStatus?: RunStatus;
   lastExecutedAt?: string;
   createdAt: string;
@@ -748,6 +804,8 @@ export interface ApiEnvironmentVariable {
   key: string;
   value: string;
   sensitive: boolean;
+  hasValue?: boolean;
+  maskedPreview?: string;
 }
 
 export interface ApiEnvironment {
@@ -761,11 +819,47 @@ export interface ApiEnvironment {
 
 export interface ApiAssertionResult {
   id: string;
-  type: 'status_code' | 'json_field' | 'response_time' | 'body_match' | 'network';
+  type: 'status_code' | 'json_field' | 'header' | 'response_time' | 'body_match' | 'network';
   label: string;
   expected: string;
   actual: string;
   passed: boolean;
+}
+
+export interface ApiExtractedVariableResult {
+  key: string;
+  source: ApiExtractionSource;
+  path: string;
+  isSecret: boolean;
+  maskedValue: string;
+  savedToVault?: boolean;
+  vaultPlaceholder?: string;
+  found: boolean;
+}
+
+export interface ApiEngineInfo {
+  engine: string;
+  playwrightCoreVersion?: string | null;
+  playwrightCorePath?: string | null;
+  playwrightGlobalVersion?: string | null;
+  playwrightGlobalPath?: string | null;
+  cliVersion?: string | null;
+  nodeVersion?: string;
+  platform?: string;
+}
+
+export interface ApiExecutionStep {
+  stepNumber: number;
+  action: string;
+  status: StepStatus;
+  durationMs: number;
+  detail?: string;
+  error?: string;
+  expected?: string;
+  actual?: string;
+  startedAt?: string;
+  completedAt?: string;
+  toolUsed?: string;
 }
 
 export interface ApiRun {
@@ -778,6 +872,76 @@ export interface ApiRun {
   status: RunStatus;
   startedAt: string;
   completedAt?: string;
+  durationMs?: number;
+  aiAgentId?: AiAgentId;
+  aiAgentName?: string;
+  llmProvider?: string;
+  llmModel?: string;
+  bridgeCalls?: number;
+  engineInfo?: ApiEngineInfo | null;
+  steps?: ApiExecutionStep[];
+  reportFiles?: WebRunReportFiles;
+  request: {
+    method: HttpMethod;
+    url: string;
+    headers: Record<string, string>;
+    body: string;
+  };
+  response: {
+    statusCode: number;
+    statusText: string;
+    durationMs: number;
+    sizeBytes: number;
+    headers: Record<string, string>;
+    cookies?: Record<string, string>;
+    body: string;
+    isJson: boolean;
+  };
+  assertions: ApiAssertionResult[];
+  extractedVariables?: ApiExtractedVariableResult[];
+  governance?: GovernanceAuditSummary | null;
+  reaSecurityAudit?: ReaSecurityAudit | null;
+  logs: string[];
+  error?: string | null;
+}
+
+export interface ApiChainStep {
+  id: string;
+  testId: string;
+  enabled: boolean;
+  customName?: string;
+  overrideEndpoint?: string;
+  delayMs?: number;
+  extractions?: ApiExtractionRule[];
+}
+
+export interface ApiChain {
+  id: string;
+  projectId?: string;
+  environmentId?: string;
+  name: string;
+  description: string;
+  steps: ApiChainStep[];
+  aiAgentId?: AiAgentId;
+  stopOnFailure: boolean;
+  instructions?: string;
+  lastStatus?: RunStatus;
+  lastExecutedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiChainRunStepResult {
+  stepIndex: number;
+  stepId: string;
+  testId: string;
+  testName: string;
+  method: HttpMethod;
+  url: string;
+  status: RunStatus | 'Skipped';
+  statusCode: number;
+  statusText: string;
+  durationMs: number;
   request: {
     method: HttpMethod;
     url: string;
@@ -794,7 +958,55 @@ export interface ApiRun {
     isJson: boolean;
   };
   assertions: ApiAssertionResult[];
+  extractedVariables: ApiExtractedVariableResult[];
+  reaSecurityAudit?: ReaSecurityAudit | null;
   logs: string[];
+  error?: string | null;
+}
+
+export interface ApiChainRun {
+  id: string;
+  chainId: string;
+  chainName: string;
+  projectId?: string;
+  projectName?: string;
+  environmentName?: string;
+  status: RunStatus;
+  startedAt: string;
+  completedAt?: string;
+  durationMs: number;
+  aiAgentId?: AiAgentId;
+  aiAgentName?: string;
+  llmProvider?: string;
+  llmModel?: string;
+  engineInfo?: ApiEngineInfo | null;
+  steps: ApiChainRunStepResult[];
+  aiSummary?: string | null;
+  governance?: GovernanceAuditSummary | null;
+  reportFiles?: WebRunReportFiles;
+  error?: string | null;
+}
+
+export interface ApiReaDiscoveredEndpoint {
+  method: HttpMethod;
+  url: string;
+  path: string;
+  summary?: string;
+  source: 'REA Bundle' | 'REA Network' | 'OpenAPI Spec' | 'WebMCP';
+  requiresAuth?: boolean;
+  sampleBody?: string;
+}
+
+export interface ApiReaDiscoveryResult {
+  ok: boolean;
+  targetUrl: string;
+  mode: 'web-rea' | 'openapi';
+  reaConnected: boolean;
+  toolsUsed: string[];
+  evidenceIds: string[];
+  endpoints: ApiReaDiscoveredEndpoint[];
+  securityAudit?: ReaSecurityAudit | null;
+  summary: string;
   error?: string | null;
 }
 
@@ -824,6 +1036,9 @@ export interface AppState {
   apiCollections: ApiCollection[];
   apiEnvironments: ApiEnvironment[];
   apiRuns: ApiRun[];
+  apiChains?: ApiChain[];
+  apiChainRuns?: ApiChainRun[];
+  activeApiEnvironmentId?: string;
   llmConfig: LlmConfig;
   governancePolicy?: GovernancePolicy;
   credentialVault?: GovernanceCredential[];
@@ -847,6 +1062,7 @@ export type WorkspaceView =
   | 'test-cases'
   | 'test-suites'
   | 'test-builder'
+  | 'api-chains'
   | 'test-runs'
   | 'execution'
   | 'playwright-mcp'

@@ -272,6 +272,133 @@ export function detectSensitiveDataInPrompt(
   };
 }
 
+export function detectSensitiveDataInApiTest(
+  input: {
+    endpoint?: string;
+    params?: Array<{ key: string; value: string; enabled?: boolean }>;
+    headers?: Array<{ key: string; value: string; enabled?: boolean }>;
+    auth?: {
+      type?: string;
+      token?: string;
+      username?: string;
+      password?: string;
+      keyName?: string;
+      keyValue?: string;
+    };
+    body?: string;
+    formData?: Array<{ key: string; value: string; enabled?: boolean }>;
+    graphqlVariables?: string;
+    instructions?: string;
+  },
+  policy: GovernancePolicy = DEFAULT_CLIENT_GOVERNANCE_POLICY
+): {
+  hasSensitiveData: boolean;
+  categories: string[];
+  matches: ClientSecretMatch[];
+} {
+  const matches: ClientSecretMatch[] = [];
+  const seen = new Set<string>();
+  const categories = new Set<string>();
+
+  const add = (
+    value: string,
+    category: ClientSecretMatch['category'],
+    suggestedName: string
+  ) => {
+    const clean = String(value || '').trim();
+    if (!clean || clean.length < 2 || isTokenized(clean) || IGNORE_WORDS.has(clean.toLowerCase())) {
+      return;
+    }
+    // Also skip generic template placeholders like {{TOKEN}} or {{BASE_URL}}
+    if (/^\{\{\s*[A-Za-z0-9_.-]+\s*\}\}$/.test(clean)) return;
+    if (seen.has(clean)) return;
+    seen.add(clean);
+    categories.add(category);
+    matches.push({ value: clean, category, suggestedName });
+  };
+
+  // Scan text fields using prompt scanner
+  const textScan = detectSensitiveDataInPrompt(
+    [input.endpoint || '', input.body || '', input.graphqlVariables || '', input.instructions || '']
+      .filter(Boolean)
+      .join('\n'),
+    policy
+  );
+  for (const m of textScan.matches) {
+    add(m.value, m.category, m.suggestedName);
+  }
+
+  // Scan JSON body keys for password / secret / token / apiKey / credential fields
+  const sensitiveKeyRe =
+    /^(?:password|passwd|pwd|passcode|secret|client_secret|api_?key|access_?token|refresh_?token|id_?token|auth_?token|bearer|token|private_?key|authorization|x-api-key|x-auth-token|cookie|set-cookie|ssn|cvv|card_?number)$/i;
+
+  const scanJsonObj = (obj: unknown) => {
+    if (!obj || typeof obj !== 'object') return;
+    if (Array.isArray(obj)) {
+      obj.forEach(scanJsonObj);
+      return;
+    }
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'string' && sensitiveKeyRe.test(k.trim())) {
+        const cat: ClientSecretMatch['category'] = /pass|pwd|pin/i.test(k)
+          ? 'password'
+          : /api/i.test(k)
+            ? 'api_key'
+            : /token|auth|bearer|cookie|jwt/i.test(k)
+              ? 'token'
+              : 'credential';
+        add(v, cat, k.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 24) || 'API_SECRET');
+      } else if (v && typeof v === 'object') {
+        scanJsonObj(v);
+      }
+    }
+  };
+
+  for (const jsonText of [input.body, input.graphqlVariables]) {
+    if (jsonText && jsonText.trim().startsWith('{')) {
+      try {
+        scanJsonObj(JSON.parse(jsonText));
+      } catch {
+        // ignore invalid JSON while typing
+      }
+    }
+  }
+
+  // Scan Auth config
+  if (input.auth?.type === 'bearer' && input.auth.token) {
+    add(input.auth.token, 'token', 'BEARER_TOKEN');
+  }
+  if (input.auth?.type === 'basic' && input.auth.password) {
+    add(input.auth.password, 'password', 'BASIC_PASSWORD');
+  }
+  if (input.auth?.type === 'apikey' && input.auth.keyValue) {
+    add(
+      input.auth.keyValue,
+      'api_key',
+      (input.auth.keyName || 'API_KEY').toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 24)
+    );
+  }
+
+  // Scan Headers, Params, FormData with sensitive key names
+  for (const row of [...(input.headers || []), ...(input.params || []), ...(input.formData || [])]) {
+    if (row.enabled === false || !row.key || !row.value) continue;
+    if (sensitiveKeyRe.test(row.key.trim()) || /secret|token|password|api[-_]?key|auth/i.test(row.key)) {
+      const cat: ClientSecretMatch['category'] = /pass|pwd/i.test(row.key)
+        ? 'password'
+        : /api/i.test(row.key)
+          ? 'api_key'
+          : 'token';
+      add(row.value, cat, row.key.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 24));
+    }
+  }
+
+  return {
+    hasSensitiveData: matches.length > 0,
+    categories: Array.from(categories),
+    matches,
+  };
+}
+
 export function governanceModeLabel(mode?: GovernancePolicy['mode']): string {
   switch (mode) {
     case 'block-sensitive':

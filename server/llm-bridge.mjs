@@ -465,7 +465,28 @@ export function mountLlmBridgeRoutes(app, { callLlmChat }) {
   });
 
   // 3. Google Gemini REST API (Gemini CLI)
-  app.post('/api/llm-bridge/:bridgeId/v1beta/models/:modelAction', async (req, res) => {
+  app.get('/api/llm-bridge/:bridgeId/v1beta/models', (req, res) => {
+    const entry = activeBridges.get(req.params.bridgeId);
+    if (!entry) return res.status(401).json({ error: { message: 'Invalid or expired bridge session.' } });
+    const name = `models/${entry.llmConfig.model || 'gemini-2.5-flash'}`;
+    res.json({
+      models: [
+        { name, displayName: entry.llmConfig.model || 'testora-llm', supportedGenerationMethods: ['generateContent', 'streamGenerateContent'] },
+      ],
+    });
+  });
+
+  app.get('/api/llm-bridge/:bridgeId/v1beta/models/{*modelAction}', (req, res) => {
+    const entry = activeBridges.get(req.params.bridgeId);
+    if (!entry) return res.status(401).json({ error: { message: 'Invalid or expired bridge session.' } });
+    res.json({
+      name: `models/${req.params.modelAction || 'gemini-2.5-flash'}`,
+      displayName: entry.llmConfig.model || 'testora-llm',
+      supportedGenerationMethods: ['generateContent', 'streamGenerateContent'],
+    });
+  });
+
+  app.post('/api/llm-bridge/:bridgeId/v1beta/models/{*modelAction}', async (req, res) => {
     const entry = activeBridges.get(req.params.bridgeId);
     if (!entry) return res.status(401).json({ error: { message: 'Invalid or expired bridge session.' } });
     entry.calls += 1;
@@ -488,7 +509,10 @@ export function mountLlmBridgeRoutes(app, { callLlmChat }) {
         },
       };
 
-      const isStream = String(req.params.modelAction || '').includes('streamGenerateContent');
+      const actionStr = Array.isArray(req.params.modelAction)
+        ? req.params.modelAction.join('/')
+        : String(req.params.modelAction || '');
+      const isStream = actionStr.includes('streamGenerateContent');
       if (isStream) {
         res.setHeader('Content-Type', 'text/event-stream');
         res.setHeader('Cache-Control', 'no-cache');

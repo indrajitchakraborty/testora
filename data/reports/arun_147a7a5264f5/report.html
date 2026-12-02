@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testora API Automation Report — GET posts/1 status and latency validation</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: #111827;
+      background: #f8fafc;
+      line-height: 1.5;
+    }
+    .container { max-width: 1060px; margin: 0 auto; }
+    .header {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .brand { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #635bff; }
+    h1 { margin: 4px 0 6px; font-size: 20px; font-weight: 700; }
+    .subtitle { font-size: 12px; color: #64748b; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #111827; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 20px;
+      font-size: 12px;
+    }
+    .meta-item span { color: #64748b; }
+    .assert-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .assert-table th, .assert-table td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .assert-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #64748b;
+      background: #f8fafc;
+    }
+    .sub-type { font-size: 10px; color: #64748b; font-family: ui-monospace, Menlo, monospace; }
+    .exp-val { background: #eff6ff; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-pass { background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .act-fail { background: #fee2e2; color: #b91c1c; padding: 2px 6px; border-radius: 4px; word-break: break-word; }
+    .err-note { color: #b91c1c; font-size: 11px; margin-top: 4px; }
+    .ea-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .ea-box {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .ea-box span { color: #64748b; font-weight: 600; }
+    .step-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .step-title { font-size: 14px; font-weight: 600; color: #111827; }
+    .step-time { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .meta-chip {
+      font-size: 11px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .step-detail {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .detail-error {
+      color: #b91c1c;
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .shot-wrap {
+      margin-top: 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .shot-wrap img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: contain; }
+    .no-shot {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      font-style: italic;
+    }
+    .error-panel { border-color: #fecaca; background: #fef2f2; }
+    .error-panel h2 { color: #b91c1c; }
+    .error-panel ul { margin: 0; padding-left: 18px; font-size: 12px; color: #b91c1c; }
+    pre {
+      margin: 0;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #334155;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .step-card, .panel, .header, .stat { box-shadow: none; }
+    }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="brand">Testora API Automation Report</div>
+        <h1>GET posts/1 status and latency validation</h1>
+        <div class="subtitle">
+          Run ID: <code>arun_147a7a5264f5</code> · GET <code>https://jsonplaceholder.typicode.com/posts/1</code> · Generated: 2026-12-02T10:27:08.334Z
+        </div>
+      </div>
+      <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Execution Status</div><div class="stat-val" style="color:#15803d;">Passed</div></div>
+      <div class="stat"><div class="stat-label">HTTP Status</div><div class="stat-val">200</div></div>
+      <div class="stat"><div class="stat-label">Assertions</div><div class="stat-val" style="color:#15803d;">5/5</div></div>
+      <div class="stat"><div class="stat-label">Steps Passed</div><div class="stat-val">5/5</div></div>
+      <div class="stat"><div class="stat-label">Latency</div><div class="stat-val">552ms</div></div>
+      <div class="stat"><div class="stat-label">Payload Size</div><div class="stat-val">292 B</div></div>
+    </div>
+
+    <section class="panel">
+      <h2>Execution Summary</h2>
+      <div class="meta-grid">
+        <div class="meta-item"><span>Project:</span> Test API</div>
+        <div class="meta-item"><span>Environment:</span> Default</div>
+        <div class="meta-item"><span>Execution Engine:</span> Playwright APIRequestContext v1.65.1</div>
+        <div class="meta-item"><span>AI Agent:</span> Claude Code (nvidia/nemotron-3.5-super-vl-120b-a12b)</div>
+        <div class="meta-item"><span>Started At:</span> 2026-12-02T10:26:43.698Z</div>
+        <div class="meta-item"><span>Completed At:</span> 2026-12-02T10:27:08.299Z</div>
+      </div>
+    </section>
+
+    <section class="panel" style="background:#f0fdf4;border-color:#bbf7d0;">
+        <h2 style="color:#166534;margin-bottom:6px;">AI Data Security &amp; Governance Audit</h2>
+        <div class="meta-grid" style="color:#14532d;">
+          <div class="meta-item"><span>Governance Mode:</span> <strong>strict-redact</strong></div>
+          <div class="meta-item"><span>Zero-Retention / No-Memory:</span> <strong>Enforced</strong></div>
+          <div class="meta-item"><span>Raw Secrets Sent to LLM:</span> <strong>No (0 bytes)</strong></div>
+          <div class="meta-item"><span>Sensitive Items Redacted:</span> <strong>0</strong></div>
+          <div class="meta-item"><span>REA Security Audit:</span> <strong>LOW</strong> (1 finding(s))</div>
+        </div>
+      </section>
+    <section class="panel">
+          <h2>Test Assertions — Expected vs Actual (5/5 passed)</h2>
+          <table class="assert-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Assertion</th>
+                <th>Expected</th>
+                <th>Actual</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                    <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                    <td><strong>Response status code is 200</strong><div class="sub-type">status_code</div></td>
+                    <td><code class="exp-val">200</code></td>
+                    <td><code class="act-pass">200</code></td>
+                  </tr>
+<tr>
+                    <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                    <td><strong>Response latency is below 2000 milliseconds</strong><div class="sub-type">response_time</div></td>
+                    <td><code class="exp-val">&lt;= 2000ms</code></td>
+                    <td><code class="act-pass">552ms</code></td>
+                  </tr>
+<tr>
+                    <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                    <td><strong>Response body is valid JSON</strong><div class="sub-type">json_field</div></td>
+                    <td><code class="exp-val">Valid JSON</code></td>
+                    <td><code class="act-pass">Valid JSON Object (4 keys)</code></td>
+                  </tr>
+<tr>
+                    <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                    <td><strong>Response contains expected top-level field id</strong><div class="sub-type">json_field</div></td>
+                    <td><code class="exp-val">true</code></td>
+                    <td><code class="act-pass">1</code></td>
+                  </tr>
+<tr>
+                    <td><span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span></td>
+                    <td><strong>Returned data items count is greater than zero</strong><div class="sub-type">json_field</div></td>
+                    <td><code class="exp-val">gt 0</code></td>
+                    <td><code class="act-pass">4 field(s)/item(s)</code></td>
+                  </tr>
+            </tbody>
+          </table>
+        </section>
+    <h2 style="font-size:15px;margin:16px 0 10px;">Execution Steps</h2>
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 1: Resolve environment variables &amp; encrypted Vault secrets</div>
+            <div class="step-time">
+              Duration: 1ms
+               · Tool: <code>Governance Vault</code>
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+        <div class="ea-grid">
+                <div class="ea-box"><span>Expected:</span> <code>Environment &amp; Vault credentials ready</code></div>
+                <div class="ea-box"><span>Actual:</span> <code>1 variable(s) bound</code></div>
+              </div>
+        <div class="step-detail ">1 header(s), Auth: none</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 2: Initialize local Playwright APIRequestContext (v1.65.1)</div>
+            <div class="step-time">
+              Duration: 4ms
+               · Tool: <code>playwright-core</code>
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+        <div class="ea-grid">
+                <div class="ea-box"><span>Expected:</span> <code>Playwright APIRequestContext ready</code></div>
+                <div class="ea-box"><span>Actual:</span> <code>playwright-core v1.65.1</code></div>
+              </div>
+        <div class="step-detail ">Strict TLS verification</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 3: Send GET https://jsonplaceholder.typicode.com/posts/1 via Playwright</div>
+            <div class="step-time">
+              Duration: 552ms
+               · Tool: <code>APIRequestContext.fetch</code>
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+        <div class="ea-grid">
+                <div class="ea-box"><span>Expected:</span> <code>HTTP response received</code></div>
+                <div class="ea-box"><span>Actual:</span> <code>HTTP 200 OK (552ms)</code></div>
+              </div>
+        <div class="step-detail ">Payload: 292 bytes · Content: JSON</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 4: Evaluate AI instructions &amp; response assertions</div>
+            <div class="step-time">
+              Duration: 24.04s
+               · Tool: <code>Claude Code</code>
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+        <div class="ea-grid">
+                <div class="ea-box"><span>Expected:</span> <code>5 assertion(s) passing</code></div>
+                <div class="ea-box"><span>Actual:</span> <code>5/5 passed</code></div>
+              </div>
+        <div class="step-detail ">All response validations succeeded.</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <div>
+            <div class="step-title">Step 5: REA security audit &amp; zero-leak secret redaction</div>
+            <div class="step-time">
+              Duration: 0ms
+               · Tool: <code>REA Security</code>
+            </div>
+          </div>
+          <span class="badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">Passed</span>
+        </div>
+        <div class="ea-grid">
+                <div class="ea-box"><span>Expected:</span> <code>Zero raw secrets shared with external LLM</code></div>
+                <div class="ea-box"><span>Actual:</span> <code>Risk: low · Redacted: 0</code></div>
+              </div>
+        <div class="step-detail ">1 security finding(s) · LLM received 0 raw secret bytes</div>
+      </div>
+    
+    <section class="panel">
+          <h2>REA Security Audit Findings (1)</h2>
+          <ul>
+            <li style="margin-bottom:6px;font-size:12px;">
+                  <strong>[LOW] Missing Strict-Transport-Security (HSTS) header</strong>
+                  <div style="color:#475569;">HTTPS API response does not advertise HSTS.</div>
+                </li>
+          </ul>
+        </section>
+
+    <section class="panel">
+      <h2>Request &amp; Masked Response Payload</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div>
+          <p style="font-size:12px;font-weight:600;margin:0 0 6px;">Request Headers &amp; Body</p>
+          <pre style="max-height:240px;overflow:auto;">{
+  &quot;Accept&quot;: &quot;application/json&quot;
+}
+
+Empty body</pre>
+        </div>
+        <div>
+          <p style="font-size:12px;font-weight:600;margin:0 0 6px;">Response Headers &amp; Body (Masked)</p>
+          <pre style="max-height:240px;overflow:auto;">{
+  &quot;userId&quot;: 1,
+  &quot;id&quot;: 1,
+  &quot;title&quot;: &quot;sunt aut facere repellat provident occaecati excepturi optio reprehenderit&quot;,
+  &quot;body&quot;: &quot;quia et suscipit\nsuscipit recusandae consequuntur expedita et cum\nreprehenderit molestiae ut ut quas totam\nnostrum rerum est autem sunt rem eveniet architecto&quot;
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    
+
+    <section class="panel">
+      <h2>Execution Logs (9)</h2>
+      <pre>[2026-12-02T10:26:43.700Z] Engine: Playwright APIRequestContext (v1.65.1)
+[2026-12-02T10:26:43.700Z] Preparing GET https://jsonplaceholder.typicode.com/posts/1
+[2026-12-02T10:26:43.700Z] Headers: 1 configured · Auth: none · Body: none
+[2026-12-02T10:26:44.257Z] Received HTTP 200 OK (552ms, 292 B)
+[2026-12-02T10:27:08.295Z] Assertion &quot;Response status code is 200&quot;: PASSED (actual: 200)
+[2026-12-02T10:27:08.295Z] Assertion &quot;Response latency is below 2000 milliseconds&quot;: PASSED (actual: 552ms)
+[2026-12-02T10:27:08.295Z] Assertion &quot;Response body is valid JSON&quot;: PASSED (actual: Valid JSON Object (4 keys))
+[2026-12-02T10:27:08.295Z] Assertion &quot;Response contains expected top-level field id&quot;: PASSED (actual: 1)
+[2026-12-02T10:27:08.295Z] Assertion &quot;Returned data items count is greater than zero&quot;: PASSED (actual: 4 field(s)/item(s))</pre>
+    </section>
+  </div>
+</body>
+</html>

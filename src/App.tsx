@@ -13,6 +13,8 @@ import {
 import {
   AiAgentId,
   AiAgentInfo,
+  ApiChain,
+  ApiChainRun,
   ApiCollection,
   ApiEnvironment,
   ApiProject,
@@ -73,6 +75,7 @@ import {
   ApiEnvironmentsView,
 } from './components/api/ApiCollectionsAndEnvs';
 import { ApiExecutionView, ApiReportsView } from './components/api/ApiExecutionAndReports';
+import { ApiChainsView } from './components/api/ApiChainsView';
 import { HelpView, SettingsView } from './components/shared/SettingsAndHelp';
 import {
   isLlmConfigured,
@@ -105,6 +108,9 @@ const INITIAL_STATE: AppState = {
   apiCollections: [],
   apiEnvironments: [],
   apiRuns: [],
+  apiChains: [],
+  apiChainRuns: [],
+  activeApiEnvironmentId: '',
   llmConfig: {
     providerId: 'openai',
     baseUrl: 'https://api.openai.com/v1',
@@ -176,6 +182,7 @@ const AppContent: React.FC = () => {
   const [toasts, setToasts] = useState<AppNotification[]>([]);
 
   const activeWebStreamsRef = useRef<Map<string, EventSource>>(new Map());
+  const activeApiStreamsRef = useRef<Map<string, EventSource>>(new Map());
   const activeBatchStreamsRef = useRef<Map<string, EventSource>>(new Map());
   const localSaveTimerRef = useRef<number | null>(null);
 
@@ -251,6 +258,7 @@ const AppContent: React.FC = () => {
                 llmConfig: synced.llmConfig,
                 governancePolicy: synced.governancePolicy || cur.governancePolicy,
                 credentialVault: synced.credentialVault || cur.credentialVault,
+                apiEnvironments: synced.apiEnvironments || cur.apiEnvironments,
               }));
             }
           })
@@ -402,6 +410,19 @@ const AppContent: React.FC = () => {
     }
   }, []);
 
+  const showLlmRequiredPrompt = useCallback(
+    (message?: string, actionLabel?: string) => {
+      const msg = message || LLM_NOT_CONFIGURED_MESSAGE;
+      notify('LLM not configured', 'error', msg);
+      setLlmRequiredDialog({
+        open: true,
+        message: msg,
+        actionLabel,
+      });
+    },
+    [notify]
+  );
+
   const handleTestAiAgent = useCallback(
     async (agentId: AiAgentId) => {
       try {
@@ -417,6 +438,8 @@ const AppContent: React.FC = () => {
             'success',
             `${data.latencyMs}ms · ${data.reply || 'OK'}`
           );
+        } else if (data.code === 'LLM_NOT_CONFIGURED') {
+          showLlmRequiredPrompt(data.error, 'test AI agent');
         } else {
           notify('AI Agent check failed', 'error', data.error || 'Unable to run agent');
         }
@@ -424,7 +447,7 @@ const AppContent: React.FC = () => {
         notify('Could not reach Testora backend to test AI agent', 'error');
       }
     },
-    [state.llmConfig, notify]
+    [state.llmConfig, notify, showLlmRequiredPrompt]
   );
 
   useEffect(() => {
@@ -947,6 +970,8 @@ const AppContent: React.FC = () => {
     return () => {
       for (const s of activeWebStreamsRef.current.values()) s.close();
       activeWebStreamsRef.current.clear();
+      for (const s of activeApiStreamsRef.current.values()) s.close();
+      activeApiStreamsRef.current.clear();
       for (const s of activeBatchStreamsRef.current.values()) s.close();
       activeBatchStreamsRef.current.clear();
       if (localSaveTimerRef.current !== null) {
@@ -954,19 +979,6 @@ const AppContent: React.FC = () => {
       }
     };
   }, []);
-
-  const showLlmRequiredPrompt = useCallback(
-    (message?: string, actionLabel?: string) => {
-      const msg = message || LLM_NOT_CONFIGURED_MESSAGE;
-      notify('LLM not configured', 'error', msg);
-      setLlmRequiredDialog({
-        open: true,
-        message: msg,
-        actionLabel,
-      });
-    },
-    [notify]
-  );
 
   const handleRunWebTest = async (test: WebTest) => {
     const isLocalOnly = state.governancePolicy?.mode === 'local-only';
@@ -1485,11 +1497,22 @@ const AppContent: React.FC = () => {
 
     persistState((prev) => {
       const exists = prev.apiTests.some((t) => t.id === saved.id);
+      const nextCollections = prev.apiCollections.map((c) => {
+        const has = c.testIds.includes(saved.id);
+        if (saved.collectionId === c.id && !has) {
+          return { ...c, testIds: [...c.testIds, saved.id], updatedAt: now };
+        }
+        if (saved.collectionId !== c.id && has) {
+          return { ...c, testIds: c.testIds.filter((id) => id !== saved.id), updatedAt: now };
+        }
+        return c;
+      });
       return {
         ...prev,
         apiTests: exists
           ? prev.apiTests.map((t) => (t.id === saved.id ? saved : t))
           : [saved, ...prev.apiTests],
+        apiCollections: nextCollections,
         apiProjects: prev.apiProjects.map((p) =>
           p.id === saved.projectId ? { ...p, updatedAt: now } : p
         ),
@@ -1500,92 +1523,308 @@ const AppContent: React.FC = () => {
     return saved;
   };
 
-  const handleRunApiTest = async (test: ApiTest, environmentId?: string) => {
-    if (String(test.instructions || '').trim() && !isLlmConfigured(state.llmConfig)) {
+  const handleStopApiRun = async (runId: string) => {
+    try {
+      await fetch(`/api/execute-api/stop/${encodeURIComponent(runId)}`, { method: 'POST' });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleRunApiTest = async (
+    test: ApiTest,
+    environmentId?: string,
+    navigateToExecution = true,
+    onLiveRunUpdate?: (liveRun: ApiRun) => void
+  ): Promise<ApiRun | null> => {
+    const isLocalOnly = state.governancePolicy?.mode === 'local-only';
+    const effectiveAgent = test.aiAgentId || state.preferences.selectedAiAgentId || 'builtin-llm';
+    if (
+      !isLocalOnly &&
+      String(test.instructions || '').trim() &&
+      !isLlmConfigured(state.llmConfig)
+    ) {
       showLlmRequiredPrompt(
-        `Cannot run "${test.name}" because LLM is not configured in Settings. Configure your AI provider and model to run API tests with validation prompts.`,
+        `Cannot run "${test.name}" because LLM is not configured in Settings. Configure your AI provider and model (or switch Governance Mode to Local-Only).`,
         `run "${test.name}"`
       );
-      return;
+      return null;
     }
 
-    const project = state.apiProjects.find((p) => p.id === test.projectId);
-    const env =
-      state.apiEnvironments.find((e) => e.id === environmentId) || state.apiEnvironments[0];
-    const variables: Record<string, string> = {};
-    if (env) {
-      if (env.baseUrl) variables.BASE_URL = env.baseUrl;
-      for (const v of env.variables) {
-        variables[v.key] = v.value;
-      }
-    }
+    const resolvedEnvId =
+      environmentId !== undefined
+        ? environmentId
+        : state.activeApiEnvironmentId || state.apiEnvironments[0]?.id || '';
+    const env = resolvedEnvId
+      ? state.apiEnvironments.find((e) => e.id === resolvedEnvId) || null
+      : null;
 
-    const startedAt = new Date().toISOString();
     try {
-      const res = await fetch('/api/execute-api', {
+      const startRes = await fetch('/api/execute-api/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          testId: test.id,
+          name: test.name,
+          projectId: test.projectId,
+          environmentId: env?.id || '',
           method: test.method,
+          endpoint: test.endpoint,
           url: test.endpoint,
           params: test.params,
           headers: test.headers,
           auth: test.auth,
           bodyType: test.bodyType,
+          rawSubType: test.rawSubType,
           body: test.body,
           formData: test.formData,
+          graphqlQuery: test.graphqlQuery,
+          graphqlVariables: test.graphqlVariables,
           instructions: test.instructions,
-          variables,
+          assertions: test.assertions || [],
+          extractions: test.extractions || [],
+          aiAgentId: effectiveAgent,
           llmConfig: state.llmConfig,
-          timeoutMs: state.preferences.defaultTimeoutMs,
+          timeoutMs: test.timeoutMs || state.preferences.defaultTimeoutMs,
+          followRedirects: test.followRedirects ?? true,
+          ignoreHttpsErrors: test.ignoreHttpsErrors ?? false,
+        }),
+      });
+      const startData = await startRes.json();
+      if (!startRes.ok) {
+        if (startData.code === 'LLM_NOT_CONFIGURED') {
+          showLlmRequiredPrompt(startData.error, `run "${test.name}"`);
+          return null;
+        }
+        notify(
+          startData.code === 'GOVERNANCE_BLOCKED' ? 'Blocked by Data Governance' : 'API execution error',
+          'error',
+          startData.error || 'Invalid request configuration'
+        );
+        return null;
+      }
+
+      const { runId, run: initialRun } = startData as { runId: string; run: ApiRun };
+      setState((prev) => ({
+        ...prev,
+        apiRuns: [initialRun, ...prev.apiRuns.filter((r) => r.id !== runId)].slice(0, 120),
+        apiTests: prev.apiTests.map((t) => (t.id === test.id ? { ...t, lastStatus: 'Running' } : t)),
+      }));
+      setSelectedApiRunId(runId);
+      onLiveRunUpdate?.(initialRun);
+      if (navigateToExecution) {
+        setView('execution');
+      }
+
+      return await new Promise<ApiRun | null>((resolve) => {
+        let latestRun: ApiRun = initialRun;
+        let settled = false;
+        const source = new EventSource(`/api/execute-api/stream/${encodeURIComponent(runId)}`);
+        activeApiStreamsRef.current.set(runId, source);
+
+        const finish = (finalRun: ApiRun | null) => {
+          if (settled) return;
+          settled = true;
+          source.close();
+          activeApiStreamsRef.current.delete(runId);
+          resolve(finalRun);
+        };
+
+        source.onmessage = async (event) => {
+          try {
+            const updatedRun = JSON.parse(event.data) as ApiRun;
+            latestRun = updatedRun;
+            onLiveRunUpdate?.(updatedRun);
+
+            if (updatedRun.status !== 'Running') {
+              setState((prev) => ({
+                ...prev,
+                apiRuns: [updatedRun, ...prev.apiRuns.filter((r) => r.id !== runId)].slice(0, 120),
+                apiTests: prev.apiTests.map((t) =>
+                  t.id === test.id
+                    ? { ...t, lastStatus: updatedRun.status, lastExecutedAt: updatedRun.completedAt }
+                    : t
+                ),
+              }));
+              try {
+                const sRes = await fetch('/api/state');
+                if (sRes.ok) {
+                  const latestState: AppState = await sRes.json();
+                  setState((prev) => ({
+                    ...prev,
+                    credentialVault: latestState.credentialVault || prev.credentialVault,
+                    apiRuns: latestState.apiRuns || prev.apiRuns,
+                    apiTests: latestState.apiTests || prev.apiTests,
+                  }));
+                }
+              } catch {
+                // ignore refresh failure
+              }
+              notify(
+                updatedRun.status === 'Passed'
+                  ? 'API request passed'
+                  : updatedRun.status === 'Stopped'
+                    ? 'API request stopped'
+                    : 'API request failed',
+                updatedRun.status === 'Passed'
+                  ? 'success'
+                  : updatedRun.status === 'Stopped'
+                    ? 'warning'
+                    : 'error',
+                `HTTP ${updatedRun.response?.statusCode || 'ERR'} · ${formatDuration(updatedRun.response?.durationMs || 0)}`
+              );
+              finish(updatedRun);
+            } else {
+              setState((prev) => ({
+                ...prev,
+                apiRuns: prev.apiRuns.some((r) => r.id === runId)
+                  ? prev.apiRuns.map((r) => (r.id === runId ? updatedRun : r))
+                  : [updatedRun, ...prev.apiRuns],
+              }));
+            }
+          } catch {
+            // ignore malformed SSE packet
+          }
+        };
+
+        source.addEventListener('done', () => finish(latestRun));
+        source.onerror = () => finish(latestRun);
+      });
+    } catch {
+      notify('Could not reach Testora API runner', 'error');
+      return null;
+    }
+  };
+
+  const handleSaveApiChain = (
+    draft: Omit<ApiChain, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ): ApiChain => {
+    const now = new Date().toISOString();
+    const existing = draft.id ? (state.apiChains || []).find((c) => c.id === draft.id) : undefined;
+    const saved: ApiChain = existing
+      ? { ...existing, ...draft, updatedAt: now }
+      : { ...draft, id: uid('achain'), createdAt: now, updatedAt: now };
+
+    persistState((prev) => {
+      const list = prev.apiChains || [];
+      const exists = list.some((c) => c.id === saved.id);
+      return {
+        ...prev,
+        apiChains: exists ? list.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...list],
+      };
+    });
+    notify('API chain saved', 'success', saved.name);
+    return saved;
+  };
+
+  const handleDeleteApiChain = (chainId: string) => {
+    persistState((prev) => ({
+      ...prev,
+      apiChains: (prev.apiChains || []).filter((c) => c.id !== chainId),
+    }));
+    notify('API chain deleted', 'info');
+  };
+
+  const handleRunApiChain = async (chain: ApiChain): Promise<ApiChainRun | null> => {
+    const isLocalOnly = state.governancePolicy?.mode === 'local-only';
+    const chainHasPrompts =
+      Boolean(String(chain.instructions || '').trim()) ||
+      chain.steps.some((st) => {
+        if (st.enabled === false) return false;
+        const linked = state.apiTests.find((t) => t.id === st.testId);
+        return Boolean(String(linked?.instructions || '').trim());
+      });
+    if (!isLocalOnly && chainHasPrompts && !isLlmConfigured(state.llmConfig)) {
+      showLlmRequiredPrompt(
+        `Cannot run "${chain.name}" because LLM is not configured in Settings. Configure your AI provider and model (or switch Governance Mode to Local-Only).`,
+        `run "${chain.name}"`
+      );
+      return null;
+    }
+
+    try {
+      const res = await fetch('/api/execute-api-chain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chain,
+          environmentId: chain.environmentId || state.activeApiEnvironmentId || '',
+          aiAgentId: chain.aiAgentId || state.preferences.selectedAiAgentId || 'builtin-llm',
+          llmConfig: state.llmConfig,
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !data.ok) {
         if (data.code === 'LLM_NOT_CONFIGURED') {
-          showLlmRequiredPrompt(data.error, `run "${test.name}"`);
-          return;
+          showLlmRequiredPrompt(data.error, `run "${chain.name}"`);
+          return null;
         }
-        notify('API execution error', 'error', data.error || 'Invalid request configuration');
-        return;
+        notify(
+          data.code === 'GOVERNANCE_BLOCKED' ? 'Blocked by Data Governance' : 'API Chain failed',
+          'error',
+          data.error || 'Could not execute API chain'
+        );
+        return null;
       }
 
-      const completedAt = new Date().toISOString();
-      const status = data.status === 'passed' ? 'Passed' : 'Failed';
-      const run: ApiRun = {
-        id: uid('arun'),
-        testId: test.id,
-        testName: test.name,
-        projectId: test.projectId,
-        projectName: project?.name || 'API Project',
-        environmentName: env?.name,
-        status,
-        startedAt,
-        completedAt,
-        request: data.request,
-        response: data.response,
-        assertions: data.assertions || [],
-        logs: data.logs || [],
-        error: data.error,
-      };
-
+      const chainRun: ApiChainRun = data.chainRun;
       persistState((prev) => ({
         ...prev,
-        apiRuns: [run, ...prev.apiRuns],
-        apiTests: prev.apiTests.map((t) =>
-          t.id === test.id ? { ...t, lastStatus: status, lastExecutedAt: completedAt } : t
+        credentialVault: Array.isArray(data.credentialVault)
+          ? data.credentialVault
+          : prev.credentialVault,
+        apiChainRuns: [chainRun, ...(prev.apiChainRuns || [])],
+        apiChains: (prev.apiChains || []).map((c) =>
+          c.id === chain.id
+            ? { ...c, lastStatus: chainRun.status, lastExecutedAt: chainRun.completedAt }
+            : c
         ),
       }));
-      setSelectedApiRunId(run.id);
-      setView('execution');
       notify(
-        status === 'Passed' ? 'API request passed' : 'API request failed',
-        status === 'Passed' ? 'success' : 'error',
-        `HTTP ${run.response.statusCode || 'ERR'} · ${formatDuration(run.response.durationMs)}`
+        chainRun.status === 'Passed' ? 'API chain passed' : 'API chain failed',
+        chainRun.status === 'Passed' ? 'success' : 'error',
+        `${chainRun.steps.length} step(s) · ${formatDuration(chainRun.durationMs)}`
       );
+      return chainRun;
     } catch {
-      notify('Could not reach Testora API runner', 'error');
+      notify('Could not reach Testora API chain runner', 'error');
+      return null;
     }
+  };
+
+  const handleDeleteApiChainRuns = (ids: string[]) => {
+    const idSet = new Set(ids);
+    persistState((prev) => ({
+      ...prev,
+      apiChainRuns: (prev.apiChainRuns || []).filter((r) => !idSet.has(r.id)),
+    }));
+    notify(`${ids.length} chain run(s) deleted`, 'info');
+  };
+
+  const handleRunCollectionAsChain = async (col: ApiCollection) => {
+    const colTests = state.apiTests.filter(
+      (t) => col.testIds.includes(t.id) || t.collectionId === col.id
+    );
+    if (colTests.length === 0) return;
+    const tempChain: ApiChain = {
+      id: `col_chain_${col.id}`,
+      projectId: col.projectId,
+      environmentId: state.activeApiEnvironmentId || state.apiEnvironments[0]?.id,
+      name: `Collection: ${col.name}`,
+      description: col.description,
+      steps: colTests.map((t) => ({
+        id: uid('cstep'),
+        testId: t.id,
+        enabled: true,
+        delayMs: 0,
+      })),
+      aiAgentId: state.preferences.selectedAiAgentId || 'builtin-llm',
+      stopOnFailure: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const run = await handleRunApiChain(tempChain);
+    if (run) setView('api-chains');
   };
 
   const enhancePrompt = async (
@@ -1665,6 +1904,7 @@ const AppContent: React.FC = () => {
       'test-cases': 'Test Cases',
       'test-suites': 'Test Suites',
       'test-builder': approach === 'web' ? 'Web AI Test Builder' : 'API AI Test Builder',
+      'api-chains': 'API Chains',
       'test-runs': 'Test Runs',
       execution: 'Execution',
       'playwright-mcp': 'Playwright MCP',
@@ -1691,6 +1931,47 @@ const AppContent: React.FC = () => {
 
     return items;
   }, [approach, view, state.webProjects, state.apiProjects, selectedWebProjectId, selectedApiProjectId]);
+
+  const navCounts = useMemo<Partial<Record<WorkspaceView, number>>>(() => {
+    if (approach === 'web') {
+      const totalWebRuns = state.webRuns.length + (state.webBatchRuns || []).length;
+      return {
+        projects: state.webProjects.length,
+        tests: state.webTests.length,
+        'test-cases': (state.webTestCases || []).length,
+        'test-suites': (state.webSuites || []).length,
+        'test-runs': totalWebRuns,
+        'playwright-mcp': state.mcpServers.length,
+        reports: totalWebRuns,
+      };
+    }
+    const totalApiRuns = state.apiRuns.length + (state.apiChainRuns || []).length;
+    return {
+      projects: state.apiProjects.length,
+      environments: state.apiEnvironments.length,
+      collections: state.apiCollections.length,
+      tests: state.apiTests.length,
+      'api-chains': (state.apiChains || []).length,
+      'test-runs': totalApiRuns,
+      reports: totalApiRuns,
+    };
+  }, [
+    approach,
+    state.webProjects.length,
+    state.webTests.length,
+    state.webTestCases,
+    state.webSuites,
+    state.webRuns.length,
+    state.webBatchRuns,
+    state.mcpServers.length,
+    state.apiProjects.length,
+    state.apiEnvironments.length,
+    state.apiCollections.length,
+    state.apiTests.length,
+    state.apiChains,
+    state.apiRuns.length,
+    state.apiChainRuns,
+  ]);
 
   if (showApproachSelection) {
     return (
@@ -1731,6 +2012,7 @@ const AppContent: React.FC = () => {
       <AppShell
         approach={approach}
         activeView={view}
+        navCounts={navCounts}
         breadcrumbs={breadcrumbs}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -2601,8 +2883,15 @@ const AppContent: React.FC = () => {
             {view === 'dashboard' && (
               <ApiDashboard
                 projects={state.apiProjects}
+                environments={state.apiEnvironments}
+                collections={state.apiCollections}
                 tests={state.apiTests}
+                chains={state.apiChains || []}
                 runs={state.apiRuns}
+                vaultCount={(state.credentialVault || []).length}
+                cliStatus={cliStatus}
+                cliLoading={cliLoading}
+                onRefreshPlaywright={() => refreshPlaywrightStatus(true)}
                 onCreateProject={() => {
                   setEditingApiProject(null);
                   setApiProjectModalOpen(true);
@@ -2611,6 +2900,7 @@ const AppContent: React.FC = () => {
                   setSelectedApiTestId(null);
                   setView('test-builder');
                 }}
+                onNavigate={(nextView) => setView(nextView)}
                 onOpenProject={(id) => {
                   setSelectedApiProjectId(id);
                   setView('project-detail');
@@ -2914,31 +3204,109 @@ const AppContent: React.FC = () => {
                 projects={state.apiProjects}
                 collections={state.apiCollections}
                 environments={state.apiEnvironments}
+                activeEnvironmentId={state.activeApiEnvironmentId || ''}
+                onSelectEnvironment={(envId) =>
+                  persistState((prev) => ({ ...prev, activeApiEnvironmentId: envId }))
+                }
                 selectedProject={activeApiProject}
                 test={activeApiTest}
+                aiAgents={aiAgents}
+                agentsLoading={agentsLoading}
+                selectedAiAgentId={state.preferences.selectedAiAgentId || 'builtin-llm'}
+                reaStatus={reaStatus}
                 llmConfig={state.llmConfig}
+                governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
+                credentialVault={state.credentialVault || []}
+                cliStatus={cliStatus}
+                cliLoading={cliLoading}
+                onRefreshPlaywright={() => refreshPlaywrightStatus(true)}
                 onConfigureLlm={() => setQuickLlmModalOpen(true)}
+                onNotifyLlmRequired={(message, actionLabel) =>
+                  showLlmRequiredPrompt(message, actionLabel)
+                }
                 onSaveTest={handleSaveApiTest}
-                onRunTest={handleRunApiTest}
-                onEnhancePrompt={(prompt, url, method) => enhancePrompt('api', prompt, url, method)}
+                onRunTest={(t, envId, onLive) => handleRunApiTest(t, envId, false, onLive)}
+                onStopRun={(runId) => void handleStopApiRun(runId)}
+                onEnhancePrompt={(prompt, url, method, agentId) =>
+                  enhancePrompt('api', prompt, url, method, agentId)
+                }
+                onSelectAiAgent={(agentId) => {
+                  persistState((prev) => ({
+                    ...prev,
+                    preferences: { ...prev.preferences, selectedAiAgentId: agentId },
+                  }));
+                }}
+                onRefreshAgents={refreshAiAgents}
+                onTestAgent={handleTestAiAgent}
+                onUpdateGovernancePolicy={handleUpdateGovernancePolicy}
+                onSaveVaultEntry={handleSaveVaultEntry}
+                onDeleteVaultEntry={handleDeleteVaultEntry}
+                onProtectPromptSecrets={handleProtectPromptSecrets}
                 onOpenProject={(pid) => {
                   setSelectedApiProjectId(pid);
                   setView('project-detail');
                 }}
+                onOpenRunDetail={(rid) => {
+                  setSelectedApiRunId(rid);
+                  setView('execution');
+                }}
+              />
+            )}
+
+            {view === 'api-chains' && (
+              <ApiChainsView
+                chains={state.apiChains || []}
+                chainRuns={state.apiChainRuns || []}
+                projects={state.apiProjects}
+                tests={state.apiTests}
+                environments={state.apiEnvironments}
+                activeEnvironmentId={state.activeApiEnvironmentId || ''}
+                aiAgents={aiAgents}
+                agentsLoading={agentsLoading}
+                selectedAiAgentId={state.preferences.selectedAiAgentId || 'builtin-llm'}
+                llmConfig={state.llmConfig}
+                governancePolicy={state.governancePolicy || DEFAULT_CLIENT_GOVERNANCE_POLICY}
+                credentialVault={state.credentialVault || []}
+                cliStatus={cliStatus}
+                cliLoading={cliLoading}
+                onRefreshPlaywright={() => refreshPlaywrightStatus(true)}
+                onSaveChain={handleSaveApiChain}
+                onDeleteChain={handleDeleteApiChain}
+                onRunChain={handleRunApiChain}
+                onDeleteChainRuns={handleDeleteApiChainRuns}
+                onSelectAiAgent={(agentId) => {
+                  persistState((prev) => ({
+                    ...prev,
+                    preferences: { ...prev.preferences, selectedAiAgentId: agentId },
+                  }));
+                }}
+                onRefreshAgents={refreshAiAgents}
+                onTestAgent={handleTestAiAgent}
+                onUpdateGovernancePolicy={handleUpdateGovernancePolicy}
+                onSaveVaultEntry={handleSaveVaultEntry}
+                onDeleteVaultEntry={handleDeleteVaultEntry}
+                onOpenTestBuilder={(tid) => {
+                  setSelectedApiTestId(tid || null);
+                  setView('test-builder');
+                }}
+                onConfigureLlm={() => setQuickLlmModalOpen(true)}
               />
             )}
 
             {view === 'collections' && (
               <ApiCollectionsView
                 collections={state.apiCollections}
+                projects={state.apiProjects}
                 tests={state.apiTests}
                 onSaveCollection={(draft) => {
                   const now = new Date().toISOString();
                   const id = draft.id || uid('col');
+                  const testIdSet = new Set(draft.testIds);
                   persistState((prev) => {
                     const exists = prev.apiCollections.some((c) => c.id === id);
                     const nextCol: ApiCollection = {
                       id,
+                      projectId: draft.projectId,
                       name: draft.name,
                       description: draft.description,
                       testIds: draft.testIds,
@@ -2952,6 +3320,13 @@ const AppContent: React.FC = () => {
                             c.id === id ? { ...c, ...draft, updatedAt: now } : c
                           )
                         : [...prev.apiCollections, nextCol],
+                      apiTests: prev.apiTests.map((t) => {
+                        if (testIdSet.has(t.id)) return { ...t, collectionId: id };
+                        if (t.collectionId === id && !testIdSet.has(t.id)) {
+                          return { ...t, collectionId: undefined };
+                        }
+                        return t;
+                      }),
                     };
                   });
                   notify('Collection saved', 'success', draft.name);
@@ -2960,6 +3335,9 @@ const AppContent: React.FC = () => {
                   persistState((prev) => ({
                     ...prev,
                     apiCollections: prev.apiCollections.filter((c) => c.id !== id),
+                    apiTests: prev.apiTests.map((t) =>
+                      t.collectionId === id ? { ...t, collectionId: undefined } : t
+                    ),
                   }));
                   notify('Collection deleted', 'info');
                 }}
@@ -2968,6 +3346,11 @@ const AppContent: React.FC = () => {
                   persistState((prev) => ({
                     ...prev,
                     apiCollections: prev.apiCollections.filter((c) => !idSet.has(c.id)),
+                    apiTests: prev.apiTests.map((t) =>
+                      t.collectionId && idSet.has(t.collectionId)
+                        ? { ...t, collectionId: undefined }
+                        : t
+                    ),
                   }));
                   notify(`${ids.length} Collection(s) deleted`, 'info');
                 }}
@@ -2976,12 +3359,18 @@ const AppContent: React.FC = () => {
                   setView('test-builder');
                 }}
                 onRunTest={(t) => handleRunApiTest(t)}
+                onRunCollection={(col) => void handleRunCollectionAsChain(col)}
               />
             )}
 
             {view === 'environments' && (
               <ApiEnvironmentsView
                 environments={state.apiEnvironments}
+                activeEnvironmentId={state.activeApiEnvironmentId || ''}
+                onSetActiveEnvironment={(id) => {
+                  persistState((prev) => ({ ...prev, activeApiEnvironmentId: id }));
+                  notify('Active API environment updated', 'success');
+                }}
                 onSaveEnvironment={(draft) => {
                   const now = new Date().toISOString();
                   const id = draft.id || uid('env');
@@ -3171,9 +3560,10 @@ const AppContent: React.FC = () => {
             {view === 'execution' && (
               <ApiExecutionView
                 run={activeApiRun}
+                onStop={() => activeApiRun && void handleStopApiRun(activeApiRun.id)}
                 onRunAgain={(testId) => {
                   const t = state.apiTests.find((x) => x.id === testId);
-                  if (t) handleRunApiTest(t);
+                  if (t) void handleRunApiTest(t);
                 }}
                 onViewReports={() => setView('reports')}
               />
@@ -3182,11 +3572,19 @@ const AppContent: React.FC = () => {
             {view === 'reports' && (
               <ApiReportsView
                 runs={state.apiRuns}
+                chainRuns={state.apiChainRuns || []}
+                selectedRunId={selectedApiRunId}
+                onSelectRun={(id) => setSelectedApiRunId(id)}
                 onOpenRun={(id) => {
                   setSelectedApiRunId(id);
                   setView('execution');
                 }}
+                onRunAgain={(testId) => {
+                  const t = state.apiTests.find((x) => x.id === testId);
+                  if (t) void handleRunApiTest(t);
+                }}
                 onDeleteRuns={handleDeleteApiRuns}
+                onDeleteChainRuns={handleDeleteApiChainRuns}
               />
             )}
           </>

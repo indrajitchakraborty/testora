@@ -9,11 +9,15 @@ import {
   EyeOff,
   ChevronRight,
   Play,
+  Lock,
+  CheckCircle2,
+  Link2,
 } from 'lucide-react';
 import {
   ApiCollection,
   ApiEnvironment,
   ApiEnvironmentVariable,
+  ApiProject,
   ApiTest,
 } from '../../types';
 import { Button } from '../ui/Button';
@@ -21,8 +25,10 @@ import { Modal } from '../ui/Modal';
 import { EmptyState } from '../ui/EmptyState';
 import { LiveTimestamp } from '../ui/LiveTimestamp';
 import { useConfirm } from '../ui/InteractionFeedbackProvider';
-import { FormField, inputClass, textareaClass } from '../ui/FormControls';
+import { FormField, inputClass, selectClass, textareaClass } from '../ui/FormControls';
 import { uid } from '../../utils/helpers';
+
+const VAULT_SENTINEL = '__SAVED_IN_VAULT__';
 
 /* -------------------------------------------------------------------------- */
 /*                               API COLLECTIONS                              */
@@ -30,28 +36,33 @@ import { uid } from '../../utils/helpers';
 
 interface ApiCollectionsViewProps {
   collections: ApiCollection[];
+  projects?: ApiProject[];
   tests: ApiTest[];
   onSaveCollection: (col: Omit<ApiCollection, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }) => void;
   onDeleteCollection: (id: string) => void;
   onDeleteCollections?: (ids: string[]) => void;
   onOpenTest: (testId: string) => void;
   onRunTest: (test: ApiTest) => void;
+  onRunCollection?: (col: ApiCollection) => void;
 }
 
 export const ApiCollectionsView: React.FC<ApiCollectionsViewProps> = ({
   collections,
+  projects = [],
   tests,
   onSaveCollection,
   onDeleteCollection,
   onDeleteCollections,
   onOpenTest,
   onRunTest,
+  onRunCollection,
 }) => {
   const confirm = useConfirm();
   const [checkedColIds, setCheckedColIds] = useState<string[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ApiCollection | null>(null);
   const [name, setName] = useState('');
+  const [projectId, setProjectId] = useState('');
   const [description, setDescription] = useState('');
   const [selectedTestIds, setSelectedTestIds] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -59,8 +70,17 @@ export const ApiCollectionsView: React.FC<ApiCollectionsViewProps> = ({
   const openModal = (col?: ApiCollection) => {
     setEditing(col || null);
     setName(col?.name || '');
+    setProjectId(col?.projectId || projects[0]?.id || '');
     setDescription(col?.description || '');
-    setSelectedTestIds(col?.testIds || []);
+    const initialIds = col
+      ? Array.from(
+          new Set([
+            ...(col.testIds || []),
+            ...tests.filter((t) => t.collectionId === col.id).map((t) => t.id),
+          ])
+        )
+      : [];
+    setSelectedTestIds(initialIds);
     setModalOpen(true);
   };
 
@@ -69,6 +89,7 @@ export const ApiCollectionsView: React.FC<ApiCollectionsViewProps> = ({
     if (!name.trim()) return;
     onSaveCollection({
       id: editing?.id,
+      projectId: projectId || undefined,
       name: name.trim(),
       description: description.trim(),
       testIds: selectedTestIds,
@@ -201,6 +222,17 @@ export const ApiCollectionsView: React.FC<ApiCollectionsViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1">
+                    {onRunCollection && colTests.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onRunCollection(col)}
+                        title="Run all tests in this collection sequentially (with chaining)"
+                      >
+                        <Link2 className="h-3.5 w-3.5 text-[#635BFF]" />
+                        Run Sequence
+                      </Button>
+                    )}
                     <Button size="sm" variant="ghost" onClick={() => openModal(col)}>
                       <Pencil className="h-3.5 w-3.5" />
                       Edit
@@ -272,6 +304,22 @@ export const ApiCollectionsView: React.FC<ApiCollectionsViewProps> = ({
               required
             />
           </FormField>
+          {projects.length > 0 && (
+            <FormField label="Project">
+              <select
+                className={selectClass}
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+              >
+                <option value="">All Projects</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
           <FormField label="Description">
             <textarea
               className={textareaClass}
@@ -324,6 +372,8 @@ export const ApiCollectionsView: React.FC<ApiCollectionsViewProps> = ({
 
 interface ApiEnvironmentsViewProps {
   environments: ApiEnvironment[];
+  activeEnvironmentId?: string;
+  onSetActiveEnvironment?: (id: string) => void;
   onSaveEnvironment: (
     env: Omit<ApiEnvironment, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ) => void;
@@ -333,6 +383,8 @@ interface ApiEnvironmentsViewProps {
 
 export const ApiEnvironmentsView: React.FC<ApiEnvironmentsViewProps> = ({
   environments,
+  activeEnvironmentId = '',
+  onSetActiveEnvironment,
   onSaveEnvironment,
   onDeleteEnvironment,
   onDeleteEnvironments,
@@ -463,7 +515,15 @@ export const ApiEnvironmentsView: React.FC<ApiEnvironmentsViewProps> = ({
                     className="mt-1 h-4 w-4 accent-[#635BFF] cursor-pointer shrink-0"
                   />
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-[#111827]">{env.name}</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold text-[#111827]">{env.name}</h3>
+                      {activeEnvironmentId === env.id && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[10px] font-semibold text-[#15803D]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Active
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs font-mono text-[#64748B] mt-0.5 truncate">{env.baseUrl}</p>
                     <div className="flex flex-wrap gap-x-3 mt-1">
                       <LiveTimestamp iso={env.createdAt} prefix="Cr:" showRelative={false} />
@@ -472,6 +532,15 @@ export const ApiEnvironmentsView: React.FC<ApiEnvironmentsViewProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  {onSetActiveEnvironment && activeEnvironmentId !== env.id && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onSetActiveEnvironment(env.id)}
+                    >
+                      Set Active
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => openModal(env)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -500,15 +569,23 @@ export const ApiEnvironmentsView: React.FC<ApiEnvironmentsViewProps> = ({
               {env.variables.length > 0 && (
                 <div className="border-t border-[#E5E7EB] pt-2.5 space-y-1.5">
                   {env.variables.map((v) => {
-                    const isShown = revealed[v.id] || !v.sensitive;
+                    const isEncrypted = v.sensitive && v.value === VAULT_SENTINEL;
+                    const isShown = (revealed[v.id] || !v.sensitive) && !isEncrypted;
                     return (
                       <div key={v.id} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono text-[#111827]">{v.key}</span>
+                        <span className="font-mono text-[#111827] flex items-center gap-1">
+                          {v.sensitive && <Lock className="h-3 w-3 text-[#16A34A]" />}
+                          {`{{${v.key}}}`}
+                        </span>
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono text-[#64748B]">
-                            {isShown ? v.value || '—' : '••••••••'}
+                            {isEncrypted
+                              ? v.maskedPreview || 'AES-256 Encrypted'
+                              : isShown
+                                ? v.value || '—'
+                                : '••••••••'}
                           </span>
-                          {v.sensitive && (
+                          {v.sensitive && !isEncrypted && (
                             <button
                               type="button"
                               onClick={() =>
@@ -597,8 +674,12 @@ export const ApiEnvironmentsView: React.FC<ApiEnvironmentsViewProps> = ({
                 <input
                   type={v.sensitive ? 'password' : 'text'}
                   className={`${inputClass} h-8 text-xs font-mono`}
-                  value={v.value}
-                  placeholder="Value"
+                  value={v.value === VAULT_SENTINEL ? '' : v.value}
+                  placeholder={
+                    v.value === VAULT_SENTINEL
+                      ? `Encrypted (${v.maskedPreview || '••••'}) — type to replace`
+                      : 'Value'
+                  }
                   onChange={(e) =>
                     setVariables((prev) =>
                       prev.map((item) =>

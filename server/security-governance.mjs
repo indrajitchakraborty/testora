@@ -210,12 +210,125 @@ export async function mergeVaultForStorage(incomingVault, previousVault = []) {
   return result;
 }
 
+export async function sanitizeApiEnvironmentsForClient(environments = []) {
+  if (!Array.isArray(environments)) return [];
+  const out = [];
+  for (const env of environments) {
+    if (!env || !env.id) continue;
+    const vars = [];
+    for (const v of env.variables || []) {
+      if (!v) continue;
+      if (v.sensitive) {
+        const plain = await decryptSecret(v.encryptedValue || v.value || '');
+        const hasValue = Boolean(plain && plain !== VAULT_API_KEY_SENTINEL);
+        vars.push({
+          id: v.id,
+          key: v.key || '',
+          value: hasValue ? VAULT_API_KEY_SENTINEL : '',
+          sensitive: true,
+          hasValue,
+          maskedPreview: hasValue ? maskSecretPreview(plain) : '',
+        });
+      } else {
+        vars.push({
+          id: v.id,
+          key: v.key || '',
+          value: String(v.value ?? ''),
+          sensitive: false,
+        });
+      }
+    }
+    out.push({ ...env, variables: vars });
+  }
+  return out;
+}
+
+export async function mergeApiEnvironmentsForStorage(incomingEnvs, previousEnvs = []) {
+  if (!Array.isArray(incomingEnvs)) {
+    return Array.isArray(previousEnvs) ? previousEnvs : [];
+  }
+  const prevEnvMap = new Map((previousEnvs || []).map((e) => [e.id, e]));
+  const result = [];
+  for (const env of incomingEnvs) {
+    if (!env || !env.id) continue;
+    const prevEnv = prevEnvMap.get(env.id);
+    const prevVarMap = new Map(((prevEnv && prevEnv.variables) || []).map((v) => [v.id, v]));
+    const nextVars = [];
+    for (const v of env.variables || []) {
+      if (!v) continue;
+      const prevVar = prevVarMap.get(v.id);
+      const rawVal = String(v.value ?? '');
+      if (v.sensitive) {
+        let storedEncrypted = prevVar?.encryptedValue || (prevVar?.value?.startsWith?.(ENC_PREFIX) ? prevVar.value : '');
+        let maskedPreview = prevVar?.maskedPreview || '';
+        if (rawVal && rawVal !== VAULT_API_KEY_SENTINEL) {
+          const plain = await decryptSecret(rawVal);
+          storedEncrypted = await encryptSecret(plain);
+          maskedPreview = maskSecretPreview(plain);
+        } else if (!rawVal) {
+          storedEncrypted = '';
+          maskedPreview = '';
+        }
+        nextVars.push({
+          id: v.id,
+          key: String(v.key || '').trim(),
+          value: storedEncrypted,
+          sensitive: true,
+          maskedPreview,
+        });
+      } else {
+        nextVars.push({
+          id: v.id,
+          key: String(v.key || '').trim(),
+          value: rawVal === VAULT_API_KEY_SENTINEL ? '' : rawVal,
+          sensitive: false,
+        });
+      }
+    }
+    result.push({ ...env, variables: nextVars });
+  }
+  return result;
+}
+
+export async function decryptApiEnvironmentVariables(env) {
+  const vars = {};
+  const secretKeys = new Set();
+  const secretValues = [];
+  if (!env) return { vars, secretKeys, secretValues };
+  if (env.baseUrl) {
+    vars.BASE_URL = env.baseUrl;
+  }
+  for (const v of env.variables || []) {
+    if (!v?.key) continue;
+    const key = String(v.key).trim();
+    if (!key) continue;
+    if (v.sensitive) {
+      const raw = String(v.encryptedValue || v.value || '');
+      if (!raw || raw === VAULT_API_KEY_SENTINEL) continue;
+      const plain = await decryptSecret(raw);
+      if (plain) {
+        vars[key] = plain;
+        secretKeys.add(key);
+        secretValues.push(plain);
+      }
+    } else {
+      vars[key] = String(v.value ?? '');
+      if (/secret|token|password|passwd|pwd|api[_-]?key|auth|private/i.test(key) && vars[key]) {
+        secretKeys.add(key);
+        secretValues.push(vars[key]);
+      }
+    }
+  }
+  return { vars, secretKeys, secretValues };
+}
+
 export async function sanitizeStateForClient(state) {
   return {
     ...state,
     llmConfig: await sanitizeLlmConfigForClient(state.llmConfig || {}),
     governancePolicy: normalizeGovernancePolicy(state.governancePolicy),
     credentialVault: await sanitizeVaultForClient(state.credentialVault || []),
+    apiEnvironments: await sanitizeApiEnvironmentsForClient(state.apiEnvironments || []),
   };
 }
 
@@ -515,10 +628,19 @@ export function createEphemeralGovernanceSession(rawPolicy = DEFAULT_GOVERNANCE_
   const secretToToken = new Map();
   const tokenMeta = new Map();
   const vaultLookup = new Map();
+  const protectedSecrets = new Map();
   const counters = new Map();
   const detectedCategories = new Set();
   const detectedRecords = [];
   let destroyed = false;
+
+  const registerProtectedSecret = (rawSecret, tag = 'SECRET') => {
+    const val = String(rawSecret ?? '');
+    if (!val || val.length < 3 || isAlreadyTokenized(val)) return;
+    if (!protectedSecrets.has(val)) {
+      protectedSecrets.set(val, String(tag || 'SECRET').toUpperCase());
+    }
+  };
 
   for (const entry of decryptedVaultEntries || []) {
     if (!entry?.placeholder || !entry?.value) continue;
@@ -614,6 +736,17 @@ export function createEphemeralGovernanceSession(rawPolicy = DEFAULT_GOVERNANCE_
     for (const [rawSecret, token] of secretToToken.entries()) {
       if (rawSecret && text.includes(rawSecret)) {
         text = text.split(rawSecret).join(token);
+      }
+    }
+    // 7. Scrub any Vault secrets or explicitly registered protected secrets (env/chain/auth) before LLM
+    for (const [, rawVaultVal] of vaultLookup.entries()) {
+      if (rawVaultVal && rawVaultVal.length >= 3 && text.includes(rawVaultVal)) {
+        text = text.split(rawVaultVal).join('{{VAULT_SECRET}}');
+      }
+    }
+    for (const [rawSecret, tag] of protectedSecrets.entries()) {
+      if (rawSecret && text.includes(rawSecret)) {
+        text = text.split(rawSecret).join(`[REDACTED:${tag}]`);
       }
     }
 
@@ -778,10 +911,15 @@ export function createEphemeralGovernanceSession(rawPolicy = DEFAULT_GOVERNANCE_
         text = text.split(rawSecret).join(label);
       }
     }
-    // Mask any vault secrets if they somehow appeared in page console/errors/URL
+    // Mask any vault secrets or registered protected secrets if they appeared in logs/responses/URLs
     for (const [, rawVaultVal] of vaultLookup.entries()) {
       if (rawVaultVal && rawVaultVal.length >= 3 && text.includes(rawVaultVal)) {
         text = text.split(rawVaultVal).join('[REDACTED:VAULT]');
+      }
+    }
+    for (const [rawSecret, tag] of protectedSecrets.entries()) {
+      if (rawSecret && text.includes(rawSecret)) {
+        text = text.split(rawSecret).join(`[REDACTED:${tag}]`);
       }
     }
     // Mask {{SEC_*}} tokens into cleaner [REDACTED:*] for persisted run logs/reports if desired,
@@ -911,12 +1049,14 @@ export function createEphemeralGovernanceSession(rawPolicy = DEFAULT_GOVERNANCE_
     secretToToken.clear();
     tokenMeta.clear();
     vaultLookup.clear();
+    protectedSecrets.clear();
   };
 
   return {
     policy,
     sanitizeForLlm,
     sanitizeInspectionForLlm,
+    registerProtectedSecret,
     resolveEphemeralSecTokensOnly,
     resolveTokensLocalOnly,
     rehydrateStepForRuntime,

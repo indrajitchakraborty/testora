@@ -22,6 +22,7 @@ import {
   Boxes,
   ListChecks,
   MousePointerClick,
+  Link2,
 } from 'lucide-react';
 import { AppNotification, TestingApproach, WorkspaceView } from '../../types';
 import { Logo } from '../ui/Logo';
@@ -51,9 +52,10 @@ const WEB_NAV: NavItem[] = [
 const API_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
-  { id: 'tests', label: 'API Tests', icon: Braces },
-  { id: 'collections', label: 'Collections', icon: Layers },
   { id: 'environments', label: 'Environments', icon: KeyRound },
+  { id: 'collections', label: 'Collections', icon: Layers },
+  { id: 'tests', label: 'API Tests', icon: Braces },
+  { id: 'api-chains', label: 'API Chains', icon: Link2 },
   { id: 'test-runs', label: 'Test Runs', icon: PlayCircle },
   { id: 'reports', label: 'Reports', icon: FileBarChart2 },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -62,6 +64,7 @@ const API_NAV: NavItem[] = [
 interface AppShellProps {
   approach: TestingApproach;
   activeView: WorkspaceView;
+  navCounts?: Partial<Record<WorkspaceView, number>>;
   breadcrumbs: { label: string; onClick?: () => void }[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -76,6 +79,7 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   approach,
   activeView,
+  navCounts = {},
   breadcrumbs,
   searchQuery,
   onSearchChange,
@@ -153,6 +157,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = isNavActive(item.id);
+          const count = navCounts[item.id];
           return (
             <button
               key={item.id}
@@ -168,7 +173,16 @@ export const AppShell: React.FC<AppShellProps> = ({
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1 text-left">{item.label}</span>
+              {count !== undefined && (
+                <span
+                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
+                    active ? 'bg-[#635BFF] text-white' : 'bg-[#F1F5F9] text-[#64748B]'
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}

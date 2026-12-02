@@ -51,11 +51,12 @@ export const AI_AGENT_CATALOG = [
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       };
       if (bridgeBase && llmConfig?.model) {
-        args.push('--model', llmConfig.model);
+        const cliModelAlias = 'claude-sonnet-4-5';
+        args.push('--model', cliModelAlias);
         env.ANTHROPIC_BASE_URL = bridgeBase;
         env.ANTHROPIC_API_KEY = 'testora-bridge';
         env.ANTHROPIC_AUTH_TOKEN = 'testora-bridge';
-        env.ANTHROPIC_MODEL = llmConfig.model;
+        env.ANTHROPIC_MODEL = cliModelAlias;
       }
       return { args, env };
     },
@@ -81,10 +82,11 @@ export const AI_AGENT_CATALOG = [
       ];
       const env = {};
       if (bridgeBase && llmConfig?.model) {
-        args.push('--model', llmConfig.model);
+        const geminiModelAlias = 'gemini-2.5-flash';
+        args.push('--model', geminiModelAlias);
         env.GOOGLE_GEMINI_BASE_URL = bridgeBase;
         env.GEMINI_API_KEY = 'testora-bridge';
-        env.GEMINI_MODEL = llmConfig.model;
+        env.GEMINI_MODEL = geminiModelAlias;
       }
       return { args, env };
     },
@@ -346,7 +348,7 @@ export async function runAiCliAgent({
     ? `${ZERO_RETENTION_SYSTEM_DIRECTIVE}\n\n${systemPrompt || ''}`.trim()
     : systemPrompt;
 
-  const hasAppLlm = Boolean(llmConfig?.model?.trim() && llmConfig?.baseUrl?.trim());
+  const hasAppLlm = Boolean(llmConfig?.model?.trim());
   const bridgeId = hasAppLlm
     ? registerLlmBridgeSession(llmConfig, {
         ttlMs: effectiveTimeout + 15000,

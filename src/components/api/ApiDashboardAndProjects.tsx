@@ -8,8 +8,24 @@ import {
   ExternalLink,
   Play,
   Search,
+  CheckCircle2,
+  ArrowRight,
+  KeyRound,
+  Layers,
+  Link2,
 } from 'lucide-react';
-import { ApiProject, ApiRun, ApiTest, EnvironmentType } from '../../types';
+import {
+  ApiChain,
+  ApiCollection,
+  ApiEnvironment,
+  ApiProject,
+  ApiRun,
+  ApiTest,
+  EnvironmentType,
+  PlaywrightCliStatus,
+  WorkspaceView,
+} from '../../types';
+import { PlaywrightApiBadge } from './PlaywrightApiBadge';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -26,20 +42,36 @@ import { formatDuration } from '../../utils/helpers';
 
 interface ApiDashboardProps {
   projects: ApiProject[];
+  environments?: ApiEnvironment[];
+  collections?: ApiCollection[];
   tests: ApiTest[];
+  chains?: ApiChain[];
   runs: ApiRun[];
+  vaultCount?: number;
+  cliStatus?: PlaywrightCliStatus | null;
+  cliLoading?: boolean;
+  onRefreshPlaywright?: () => Promise<void> | void;
   onCreateProject: () => void;
   onCreateTest: () => void;
+  onNavigate?: (view: WorkspaceView) => void;
   onOpenProject: (id: string) => void;
   onOpenRun: (id: string) => void;
 }
 
 export const ApiDashboard: React.FC<ApiDashboardProps> = ({
   projects,
+  environments = [],
+  collections = [],
   tests,
+  chains = [],
   runs,
+  vaultCount = 0,
+  cliStatus = null,
+  cliLoading = false,
+  onRefreshPlaywright,
   onCreateProject,
   onCreateTest,
+  onNavigate,
   onOpenProject,
   onOpenRun,
 }) => {
@@ -55,13 +87,59 @@ export const ApiDashboard: React.FC<ApiDashboardProps> = ({
     }));
   }, [runs]);
 
+  const workflowSteps = [
+    {
+      step: 1,
+      title: 'Create Project',
+      detail: projects.length > 0 ? `${projects.length} project(s) ready` : 'Define service & base URL',
+      done: projects.length > 0,
+      icon: FolderKanban,
+      onClick: () => (projects.length > 0 && onNavigate ? onNavigate('projects') : onCreateProject()),
+    },
+    {
+      step: 2,
+      title: 'Environments & Secrets',
+      detail:
+        environments.length > 0 || vaultCount > 0
+          ? `${environments.length} env(s) · ${vaultCount} vault secret(s)`
+          : 'Set {{BASE_URL}} & encrypted secrets',
+      done: environments.length > 0 || vaultCount > 0,
+      icon: KeyRound,
+      onClick: () => onNavigate?.('environments'),
+    },
+    {
+      step: 3,
+      title: 'Organize Collections',
+      detail: collections.length > 0 ? `${collections.length} collection(s)` : 'Group related APIs',
+      done: collections.length > 0,
+      icon: Layers,
+      onClick: () => onNavigate?.('collections'),
+    },
+    {
+      step: 4,
+      title: 'Create & Test APIs',
+      detail: tests.length > 0 ? `${tests.length} test(s) configured` : 'Postman builder + AI prompt',
+      done: tests.length > 0,
+      icon: Braces,
+      onClick: () => (projects.length > 0 ? onCreateTest() : onCreateProject()),
+    },
+    {
+      step: 5,
+      title: 'Chain APIs & Secrets',
+      detail: chains.length > 0 ? `${chains.length} chain(s) built` : 'Pass tokens step-to-step',
+      done: chains.length > 0,
+      icon: Link2,
+      onClick: () => onNavigate?.('api-chains'),
+    },
+  ];
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-[#111827]">API Testing Workspace</h1>
           <p className="text-[13px] text-[#64748B] mt-0.5">
-            Execute HTTP requests and validate payloads with natural-language assertions.
+            Follow the sequential workflow below: Projects → Environments &amp; Secrets → Collections → API Tests → API Chains.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -75,6 +153,64 @@ export const ApiDashboard: React.FC<ApiDashboardProps> = ({
             <Plus className="h-4 w-4" />
             Create Project
           </Button>
+        </div>
+      </div>
+
+      <PlaywrightApiBadge
+        cliStatus={cliStatus}
+        cliLoading={cliLoading}
+        onRefresh={onRefreshPlaywright}
+        variant="card"
+      />
+
+      {/* Step-by-Step API Creation Workflow */}
+      <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+            Recommended Setup Order (Create One by One)
+          </h2>
+          <span className="text-[11px] text-[#15803D] font-medium">
+            {workflowSteps.filter((s) => s.done).length}/5 stages configured
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {workflowSteps.map((st) => {
+            const Icon = st.icon;
+            return (
+              <button
+                key={st.step}
+                type="button"
+                onClick={st.onClick}
+                className={`text-left rounded-[10px] border p-3 transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
+                  st.done
+                    ? 'border-[#BBF7D0] bg-[#F0FDF4]/60 hover:bg-[#F0FDF4]'
+                    : 'border-[#E5E7EB] bg-[#F8FAFC] hover:border-[#635BFF]/40'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={`inline-flex items-center justify-center h-5 w-5 rounded-full text-[10px] font-semibold ${
+                      st.done ? 'bg-[#16A34A] text-white' : 'bg-[#E2E8F0] text-[#475569]'
+                    }`}
+                  >
+                    {st.step}
+                  </span>
+                  {st.done ? (
+                    <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
+                  ) : (
+                    <ArrowRight className="h-3.5 w-3.5 text-[#94A3B8]" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5 text-[#635BFF] shrink-0" />
+                    <span className="truncate">{st.title}</span>
+                  </p>
+                  <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{st.detail}</p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
